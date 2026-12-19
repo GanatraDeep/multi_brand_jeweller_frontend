@@ -1,0 +1,21 @@
+[
+  {
+    "slug": "fezy-fashion",
+    "productName": "Fezy Fashion",
+    "appId": "com.fezyfashion.desktop",
+    "url": "https://fezyfashion.example.com"
+  },
+  {
+    "slug": "bhagvat-imitation",
+    "productName": "Bhagvat Imitation",
+    "appId": "com.bhagvatimitation.desktop",
+    "url": "https://bhagvat.example.com"
+  },
+  {
+    "slug": "yamiluxe",
+    "productName": "Yamiluxe",
+    "appId": "com.yamiluxe.desktop",
+    "url": "https://yamiluxe.example.com"
+  },
+  { "slug": "brand-4", "productName": "Brand 4", "appId": "com.brand4.desktop", "url": "https://brand4.example.com" }
+]

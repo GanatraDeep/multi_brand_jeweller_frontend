@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand: var(--brand-primary);
+}
+
+body {
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}

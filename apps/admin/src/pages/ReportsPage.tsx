@@ -353,7 +353,10 @@ function Daily({ date }: { date: string }) {
                   {r.companies.map((c) => (
                     <tr key={c.id}>
                       <td className="font-medium">
-                        {c.name} <span className="text-xs whitespace-nowrap text-ink-400">· {c.orders} {c.orders === 1 ? 'order' : 'orders'}</span>
+                        {c.name}{' '}
+                        <span className="text-xs whitespace-nowrap text-ink-400">
+                          · {c.orders} {c.orders === 1 ? 'order' : 'orders'}
+                        </span>
                       </td>
                       <td className="text-right tabular-nums">{formatInr(c.sales)}</td>
                       <td className="text-right tabular-nums">{formatInr(c.collected)}</td>

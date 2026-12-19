@@ -1,6 +1,9 @@
 import type { Product } from '@jeweller/api';
 import { formatInr, toNumber } from '@jeweller/api';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, ScanBarcode, Trash2 } from 'lucide-react';
+import { type KeyboardEvent, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { addScanned, normaliseCode } from '../lib/scan';
 
 export interface Line {
   key: number;
@@ -62,8 +65,54 @@ export function LineItems({
   const unit = (l: Line) => (l.price ? Number(l.price) : (index.get(l.sku)?.listPrice ?? 0));
   const total = lines.reduce((s, l) => s + Number(l.quantity || 0) * unit(l), 0);
 
+  const [scan, setScan] = useState('');
+  const [flash, setFlash] = useState<string | null>(null);
+  const scanRef = useRef<HTMLInputElement>(null);
+
+  // Barcode guns type the code and press Enter. Enter must never submit the surrounding form.
+  const onScanKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const code = normaliseCode(scan);
+    setScan('');
+    if (!code) return;
+    const info = index.get(code);
+    if (!info) {
+      toast.error(`No item with code ${code}`);
+      return;
+    }
+    onChange(addScanned(lines, code));
+    setFlash(`${info.name} added`);
+    window.setTimeout(() => setFlash(null), 1500);
+  };
+  const blockEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      scanRef.current?.focus();
+    }
+  };
+
   return (
     <div>
+      <div className="mb-3 rounded-xl border border-dashed border-gold-300 bg-gold-50/60 p-3">
+        <div className="relative">
+          <ScanBarcode className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-gold-600" />
+          <input
+            ref={scanRef}
+            // biome-ignore lint/a11y/noAutofocus: the scan box must be ready for the barcode gun as soon as the form opens
+            autoFocus
+            className="input h-11 border-gold-200 bg-white pl-11 font-mono"
+            placeholder="Scan a barcode, or type a SKU and press Enter"
+            aria-label="Scan barcode"
+            value={scan}
+            onChange={(e) => setScan(e.target.value)}
+            onKeyDown={onScanKey}
+          />
+        </div>
+        <p className="mt-1.5 h-4 text-xs text-gold-700">
+          {flash ?? 'Each scan adds one piece. Scan again to add more.'}
+        </p>
+      </div>
       <datalist id="sku-options">
         {[...index.entries()].map(([sku, info]) => (
           <option key={sku} value={sku}>
@@ -85,6 +134,7 @@ export function LineItems({
                   required
                   value={l.sku}
                   onChange={(e) => update(l.key, { sku: e.target.value.toUpperCase().trim() })}
+                  onKeyDown={blockEnter}
                 />
                 <input
                   className="input text-center"

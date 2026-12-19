@@ -1,8 +1,8 @@
 import { type ProductStatus, toNumber } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, Printer } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { PricingEditor } from '../components/PricingEditor';
 import { Badge, Card, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
@@ -14,6 +14,7 @@ export function ProductDetailPage() {
   const { id } = useParams();
   const qc = useQueryClient();
   const { storefronts } = useSession();
+  const navigate = useNavigate();
   const product = useQuery({ queryKey: ['product', id], queryFn: () => api.products.get(id!) });
   const p = product.data;
 
@@ -65,6 +66,17 @@ export function ProductDetailPage() {
             <span className="font-mono">{p.sku}</span> · {p.category.name} · added {formatDate(p.createdAt)}
             <Badge tone={p.stockQuantity > 0 ? 'good' : 'bad'}>{p.stockQuantity} in stock</Badge>
           </span>
+        }
+        actions={
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() =>
+              navigate('/labels', { state: { items: p.variants.map((v) => ({ sku: v.sku, copies: 1 })) } })
+            }
+          >
+            <Printer className="size-4" /> Print labels
+          </button>
         }
       />
 

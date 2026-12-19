@@ -1,7 +1,8 @@
 import { formatInr, type PaymentMethod } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PackagePlus, Plus, Search, Truck } from 'lucide-react';
+import { PackagePlus, Plus, Printer, Search, Truck } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
 import { Badge, Card, Drawer, EmptyState, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
@@ -148,6 +149,7 @@ export function PurchasesPage() {
 function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const purchase = useQuery({ queryKey: ['purchase', id], queryFn: () => api.purchases.get(id!), enabled: !!id });
   const p = purchase.data;
+  const navigate = useNavigate();
   const due = p ? Number(p.total) - Number(p.amountPaid) : 0;
   return (
     <Drawer
@@ -156,6 +158,23 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
       wide
       title={p ? `Purchase ${p.number}` : 'Purchase'}
       subtitle={p && `${p.company.name} · ${formatDate(p.purchaseDate)} · by ${p.createdBy.name}`}
+      footer={
+        p && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              className="btn-gold"
+              onClick={() =>
+                navigate('/labels', {
+                  state: { items: p.items.map((i) => ({ sku: i.variant.sku, copies: i.quantity })) },
+                })
+              }
+            >
+              <Printer className="size-4" /> Print labels for this bill
+            </button>
+          </div>
+        )
+      }
     >
       {!p ? (
         <Skeleton className="h-40 w-full" />

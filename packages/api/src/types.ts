@@ -319,3 +319,41 @@ export interface StoreProduct {
 }
 
 export type StoreSort = 'newest' | 'price_asc' | 'price_desc';
+
+// ── Barcode labels ──
+
+export type LabelFieldKey = 'barcode' | 'name' | 'sku' | 'variant' | 'price' | 'mrp' | 'category' | 'brand' | 'text';
+
+export interface LabelField {
+  key: LabelFieldKey;
+  show: boolean;
+  /** Text size in points; for the barcode, bar height in millimetres. */
+  size: number;
+  bold: boolean;
+  /** Fixed text for `text`; a prefix for other fields (e.g. "MRP"). */
+  text?: string;
+  /** Barcode only: print the code under the bars. */
+  showCode?: boolean;
+}
+
+export interface LabelConfig {
+  widthMm: number;
+  heightMm: number;
+  /** roll = one label per page (thermal printers); a4 = a grid on A4 sheets. */
+  sheet: 'roll' | 'a4';
+  columns: number;
+  paddingMm: number;
+  align: 'left' | 'center';
+  /** Which brand's price `price` prints; null leaves it empty. */
+  priceStorefrontId: string | null;
+  fields: LabelField[];
+}
+
+export interface LabelTemplate {
+  id: string;
+  name: string;
+  config: LabelConfig;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

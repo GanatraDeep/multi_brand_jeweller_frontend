@@ -1,8 +1,8 @@
 import { formatInr, type StockRow } from '@jeweller/api';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Boxes, IndianRupee, PackageX, Search } from 'lucide-react';
+import { AlertTriangle, Boxes, IndianRupee, PackageX, Printer, Search, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Badge, Card, cx, Drawer, EmptyState, PageHeader, Segmented, Skeleton, Thumb } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDateTime, titleCase } from '../lib/format';
@@ -33,6 +33,15 @@ export function InventoryPage() {
   const [view, setView] = useState<View>('all');
   const [categoryId, setCategoryId] = useState('');
   const [selected, setSelected] = useState<StockRow | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const navigate = useNavigate();
+  const togglePick = (sku: string) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (next.has(sku)) next.delete(sku);
+      else next.add(sku);
+      return next;
+    });
   const categories = useQuery({ queryKey: ['categories'], queryFn: api.categories.list });
   const stock = useQuery({
     queryKey: ['stock', search, view, categoryId],
@@ -129,7 +138,14 @@ export function InventoryPage() {
           <>
             <ul className="divide-y divide-ink-100 md:hidden">
               {rows.map((r) => (
-                <li key={r.variantId}>
+                <li key={r.variantId} className="flex items-center pl-4">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-gold-500"
+                    aria-label={`Select ${r.sku}`}
+                    checked={picked.has(r.sku)}
+                    onChange={() => togglePick(r.sku)}
+                  />
                   <button
                     type="button"
                     className="flex w-full items-center gap-3 px-4 py-3 text-left"
@@ -152,6 +168,15 @@ export function InventoryPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th className="w-10">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-gold-500"
+                        aria-label="Select all shown"
+                        checked={rows.length > 0 && rows.every((r) => picked.has(r.sku))}
+                        onChange={(e) => setPicked(e.target.checked ? new Set(rows.map((r) => r.sku)) : new Set())}
+                      />
+                    </th>
                     <th>Product</th>
                     <th>SKU</th>
                     <th>Category</th>
@@ -163,6 +188,16 @@ export function InventoryPage() {
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.variantId} className="clickable" onClick={() => setSelected(r)}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          onClick={(e) => e.stopPropagation()}
+                          className="size-4 accent-gold-500"
+                          aria-label={`Select ${r.sku}`}
+                          checked={picked.has(r.sku)}
+                          onChange={() => togglePick(r.sku)}
+                        />
+                      </td>
                       <td>
                         <span className="flex items-center gap-3">
                           <Thumb url={r.imageUrl} className="size-10" />
@@ -192,6 +227,28 @@ export function InventoryPage() {
           </>
         )}
       </Card>
+      {picked.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 lg:pl-64">
+          <div className="flex items-center gap-3 rounded-2xl bg-ink-900 py-2 pr-2 pl-4 text-white shadow-pop">
+            <span className="text-sm">{picked.size} selected</span>
+            <button
+              type="button"
+              className="btn-ghost size-9 px-0 text-white/70 hover:bg-white/10 hover:text-white"
+              aria-label="Clear selection"
+              onClick={() => setPicked(new Set())}
+            >
+              <X className="size-4" />
+            </button>
+            <button
+              type="button"
+              className="btn-gold"
+              onClick={() => navigate('/labels', { state: { items: [...picked].map((sku) => ({ sku, copies: 1 })) } })}
+            >
+              <Printer className="size-4" /> Print labels
+            </button>
+          </div>
+        </div>
+      )}
       <MovementsDrawer row={selected} onClose={() => setSelected(null)} />
     </>
   );

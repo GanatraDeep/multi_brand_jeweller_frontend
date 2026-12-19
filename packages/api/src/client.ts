@@ -17,6 +17,8 @@ import type {
   SaleStatus,
   StaffUser,
   StockList,
+  LabelConfig,
+  LabelTemplate,
   StockMovement,
   StoreCategory,
   StoreConfig,
@@ -143,6 +145,14 @@ export function createApiClient(opts: ClientOptions) {
       update: (id: string, body: Partial<Pick<ProductInput, 'name' | 'description' | 'status' | 'costPrice'>>) =>
         request<Product>('PATCH', `/admin/products/${id}`, body),
       setListing: (id: string, body: ListingInput) => request<Product>('PUT', `/admin/products/${id}/listings`, body),
+    },
+    labelTemplates: {
+      list: () => request<LabelTemplate[]>('GET', '/admin/label-templates'),
+      create: (body: { name: string; config: LabelConfig; isDefault?: boolean }) =>
+        request<LabelTemplate>('POST', '/admin/label-templates', body),
+      update: (id: string, body: Partial<{ name: string; config: LabelConfig; isDefault: boolean }>) =>
+        request<LabelTemplate>('PATCH', `/admin/label-templates/${id}`, body),
+      remove: (id: string) => request<{ ok: true }>('DELETE', `/admin/label-templates/${id}`),
     },
     inventory: {
       stock: (

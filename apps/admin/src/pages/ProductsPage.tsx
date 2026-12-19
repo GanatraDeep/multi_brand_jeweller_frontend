@@ -1,6 +1,6 @@
 import { formatInr } from '@jeweller/api';
 import { useQuery } from '@tanstack/react-query';
-import { Gem, Plus, Search } from 'lucide-react';
+import { Gem, Plus, ScanBarcode, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Badge, BrandDot, Card, cx, EmptyState, PageHeader, Segmented, Skeleton, Thumb } from '../components/ui';
@@ -28,9 +28,14 @@ export function ProductsPage() {
         title="Products"
         subtitle={`${products.data?.total ?? '…'} designs in the shared catalogue`}
         actions={
-          <Link to="/products/new" className="btn-gold">
-            <Plus className="size-4" /> New product
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/labels" className="btn-secondary">
+              <ScanBarcode className="size-4" /> Labels
+            </Link>
+            <Link to="/products/new" className="btn-gold">
+              <Plus className="size-4" /> New product
+            </Link>
+          </div>
         }
       />
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">

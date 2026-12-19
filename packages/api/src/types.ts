@@ -79,6 +79,15 @@ export interface Category {
   _count?: { products: number };
 }
 
+export interface CategoryInput {
+  name: string;
+  slug: string;
+  skuPrefix: string;
+  skuPadding?: number;
+  isActive?: boolean;
+  attributes?: { name: string; values?: string[]; sortOrder?: number }[];
+}
+
 export interface ProductVariant {
   id: string;
   sku: string;
@@ -142,11 +151,27 @@ export interface StockRow {
   value: number;
 }
 
+export type StockMovementType = 'PURCHASE' | 'SALE' | 'SALE_CANCELLED' | 'RETURN' | 'ADJUSTMENT';
+
+export interface StockMovement {
+  id: string;
+  type: StockMovementType;
+  /** Positive = in, negative = out. */
+  quantity: number;
+  unitCost: Decimal | null;
+  note: string | null;
+  createdAt: string;
+  variant: { sku: string };
+  createdBy: { name: string } | null;
+}
+
 export interface StockList extends Paged<StockRow> {
   summary: { totalPieces: number; totalValue: number };
 }
 
 export interface PurchaseInput {
+  /** Needed when no single company is selected ("All brands"). */
+  companyId?: string;
   supplierId?: string;
   supplierName?: string;
   purchaseDate?: string;
@@ -158,6 +183,8 @@ export interface PurchaseInput {
 
 export interface Purchase {
   id: string;
+  companyId: string;
+  company: { id: string; name: string };
   number: string;
   purchaseDate: string;
   total: Decimal;
@@ -166,9 +193,23 @@ export interface Purchase {
   paymentMethod: PaymentMethod | null;
   supplier: { name: string } | null;
   createdBy: { name: string };
+  notes: string | null;
+  _count?: { items: number };
+}
+
+export interface PurchaseDetail extends Purchase {
+  items: {
+    id: string;
+    quantity: number;
+    unitCost: Decimal;
+    lineTotal: Decimal;
+    variant: { sku: string; product: { name: string } };
+  }[];
 }
 
 export interface SaleInput {
+  /** Needed when no single company is selected ("All brands"). */
+  companyId?: string;
   source?: SaleSource;
   storefrontId?: string;
   customerId?: string;
@@ -183,6 +224,8 @@ export interface SaleInput {
 
 export interface Sale {
   id: string;
+  companyId: string;
+  company: { id: string; name: string };
   number: string;
   source: SaleSource;
   status: SaleStatus;
@@ -190,9 +233,53 @@ export interface Sale {
   total: Decimal;
   amountPaid: Decimal;
   paymentStatus: PaymentStatus;
-  customer: { name: string } | null;
-  storefront: { name: string } | null;
+  customer: { name: string; phone?: string | null } | null;
+  storefront: { id: string; name: string; theme?: StorefrontTheme } | null;
   salesPerson: { name: string } | null;
+  subtotal: Decimal;
+  discountTotal: Decimal;
+  paymentMethod: PaymentMethod | null;
+  notes: string | null;
+  _count?: { items: number };
+}
+
+export interface SaleDetail extends Sale {
+  customer: { name: string; phone: string | null; email: string | null } | null;
+  items: {
+    id: string;
+    sku: string;
+    productName: string;
+    quantity: number;
+    unitPrice: Decimal;
+    discount: Decimal;
+    lineTotal: Decimal;
+  }[];
+  payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string }[];
+  events: { id: string; status: SaleStatus; note: string | null; createdAt: string; user: { name: string } }[];
+  createdBy: { name: string };
+}
+
+export interface Dashboard {
+  days: number;
+  sales: { total: number; orders: number; collected: number };
+  purchases: { total: number; count: number };
+  receivable: number;
+  payable: number;
+  salesByDay: { date: string; total: number; orders: number }[];
+  salesByStorefront: { storefrontId: string | null; name: string; total: number; orders: number }[];
+  topProducts: { sku: string; name: string; quantity: number; revenue: number }[];
+  stock: { pieces: number; value: number; outOfStock: number };
+  lowStock: { sku: string; name: string; quantity: number; imageUrl: string | null }[];
+}
+
+export interface StaffUser {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  isSuperAdmin: boolean;
+  isActive: boolean;
+  memberships: { companyId: string; isCompanyAdmin: boolean; permissions: string[] }[];
 }
 
 // ── Public storefront API ──

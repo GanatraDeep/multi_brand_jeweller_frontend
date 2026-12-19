@@ -1,9 +1,32 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
 
+/* Each brand sets --brand-primary from its storefront theme; everything else derives from it. */
 @theme inline {
   --color-brand: var(--brand-primary);
+  --color-brand-soft: color-mix(in oklab, var(--brand-primary) 10%, white);
+  --color-brand-deep: color-mix(in oklab, var(--brand-primary) 70%, black);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
 }
 
 body {
-  font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  @apply bg-[#faf8f5] font-sans text-stone-900;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

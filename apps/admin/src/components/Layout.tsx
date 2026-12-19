@@ -1,62 +1,200 @@
-import { NavLink, Outlet } from 'react-router';
+import {
+  Boxes,
+  ChevronDown,
+  ClipboardList,
+  Gem,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  ShoppingBag,
+  Store,
+  Tags,
+  Users,
+  X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { ALL } from '../lib/api';
 import { useSession } from '../lib/session';
+import { BrandDot, cx } from './ui';
 
 const nav = [
-  { to: '/', label: 'Dashboard' },
-  { to: '/products', label: 'Products' },
-  { to: '/purchases', label: 'Purchases' },
-  { to: '/sales', label: 'Sales' },
-  { to: '/inventory', label: 'Inventory' },
-  { to: '/storefronts', label: 'Storefronts' },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/orders', label: 'Orders', icon: ShoppingBag },
+  { to: '/products', label: 'Products', icon: Gem },
+  { to: '/inventory', label: 'Inventory', icon: Boxes },
+  { to: '/purchases', label: 'Purchases', icon: ClipboardList },
+  { to: '/categories', label: 'Categories', icon: Tags },
+  { to: '/storefronts', label: 'Storefronts', icon: Store },
+  { to: '/team', label: 'Team', icon: Users, superOnly: true },
 ];
 
-export function Layout() {
-  const { me, companyId, setCompanyId, logout } = useSession();
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { me } = useSession();
   return (
-    <div className="flex min-h-screen">
-      <aside className="w-56 shrink-0 border-r border-stone-200 bg-white p-4">
-        <p className="mb-6 px-2 text-lg font-semibold">Jewellery ERP</p>
-        <nav className="flex flex-col gap-1">
-          {nav.map((n) => (
+    <div className="flex h-full flex-col bg-ink-950 px-3 py-5 text-ink-300">
+      <div className="mb-8 flex items-center gap-2.5 px-3">
+        <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 to-gold-600 text-ink-950">
+          <Package className="size-5" />
+        </div>
+        <div>
+          <p className="font-display text-lg leading-tight text-white">Atelier</p>
+          <p className="text-[11px] tracking-[0.2em] text-gold-300/80 uppercase">Jewellery ERP</p>
+        </div>
+      </div>
+      <nav className="flex flex-col gap-0.5">
+        {nav
+          .filter((n) => !n.superOnly || me.isSuperAdmin)
+          .map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.to === '/'}
+              onClick={onNavigate}
               className={({ isActive }) =>
-                `rounded-md px-2 py-1.5 text-sm ${isActive ? 'bg-stone-900 text-white' : 'text-stone-700 hover:bg-stone-100'}`
+                cx(
+                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                  isActive ? 'bg-white/10 text-white' : 'text-ink-300 hover:bg-white/5 hover:text-white',
+                )
               }
             >
-              {n.label}
+              {({ isActive }) => (
+                <>
+                  <n.icon
+                    className={cx('size-[18px]', isActive ? 'text-gold-300' : 'text-ink-400 group-hover:text-ink-200')}
+                  />
+                  {n.label}
+                </>
+              )}
             </NavLink>
           ))}
-        </nav>
+      </nav>
+      <div className="mt-auto rounded-xl bg-white/5 p-3">
+        <p className="truncate text-sm font-medium text-white">{me.name}</p>
+        <p className="truncate text-xs text-ink-400">{me.isSuperAdmin ? 'Super admin' : me.email}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Brand scope: "All brands" by default, or one company. */
+function ScopeSwitcher() {
+  const { companies, scope, setScope } = useSession();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  const current = companies.find((c) => c.id === scope);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-10 items-center gap-2.5 rounded-xl border border-ink-200 bg-white pr-3 pl-3.5 text-sm font-medium shadow-sm transition hover:border-ink-300"
+      >
+        {current ? (
+          <BrandDot color={current.color} />
+        ) : (
+          <span className="flex -space-x-1">
+            {companies.slice(0, 4).map((c) => (
+              <BrandDot key={c.id} color={c.color} />
+            ))}
+          </span>
+        )}
+        <span className="max-w-40 truncate">{current?.name ?? 'All brands'}</span>
+        <ChevronDown className="size-4 text-ink-400" />
+      </button>
+      {open && (
+        <div className="absolute left-0 z-40 mt-2 w-64 rounded-2xl border border-ink-200 bg-white p-1.5 shadow-pop">
+          {[{ id: ALL, name: 'All brands', color: undefined }, ...companies].map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => {
+                setScope(c.id);
+                setOpen(false);
+              }}
+              className={cx(
+                'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-ink-100/70',
+                scope === c.id && 'bg-gold-50 font-medium text-ink-950',
+              )}
+            >
+              {c.id === ALL ? (
+                <span className="flex -space-x-1">
+                  {companies.slice(0, 4).map((x) => (
+                    <BrandDot key={x.id} color={x.color} />
+                  ))}
+                </span>
+              ) : (
+                <BrandDot color={c.color} />
+              )}
+              <span className="flex-1">{c.name}</span>
+              {c.id === ALL && <span className="text-xs text-ink-400">Consolidated</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Layout() {
+  const { logout } = useSession();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMobileOpen(false), [location.pathname]);
+
+  return (
+    <div className="min-h-screen lg:pl-64">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block">
+        <Sidebar />
       </aside>
-      <div className="flex-1">
-        <header className="flex items-center justify-between border-b border-stone-200 bg-white px-6 py-3">
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-stone-500">Company</span>
-            <select className="input w-56" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-              {me.companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-center gap-3 text-sm">
-            <span>
-              {me.name}
-              {me.isSuperAdmin && <span className="ml-1 text-stone-500">(Super admin)</span>}
-            </span>
-            <button type="button" className="btn-secondary" onClick={logout}>
-              Log out
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 bg-ink-950/50"
+            onClick={() => setMobileOpen(false)}
+          />
+          <div className="relative h-full w-72 shadow-pop">
+            <Sidebar onNavigate={() => setMobileOpen(false)} />
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="absolute top-5 -right-12 flex size-9 items-center justify-center rounded-full bg-white text-ink-900"
+              onClick={() => setMobileOpen(false)}
+            >
+              <X className="size-5" />
             </button>
           </div>
-        </header>
-        <main className="p-6">
-          <Outlet />
-        </main>
-      </div>
+        </div>
+      )}
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-ink-200/70 bg-ivory/85 px-4 backdrop-blur-md sm:px-6 lg:px-10">
+        <button
+          type="button"
+          className="btn-ghost size-10 px-0 lg:hidden"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open menu"
+        >
+          <Menu className="size-5" />
+        </button>
+        <ScopeSwitcher />
+        <div className="ml-auto">
+          <button type="button" className="btn-ghost" onClick={logout}>
+            <LogOut className="size-4" />
+            <span className="hidden sm:inline">Log out</span>
+          </button>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+        <Outlet />
+      </main>
     </div>
   );
 }

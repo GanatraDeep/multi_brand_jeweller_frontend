@@ -1,14 +1,21 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
+import { Skeleton } from './components/ui';
 import { SessionProvider } from './lib/session';
-import { DashboardPage } from './pages/DashboardPage';
+import { CategoriesPage } from './pages/CategoriesPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
 import { NewProductPage } from './pages/NewProductPage';
+import { OrdersPage } from './pages/OrdersPage';
+import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { PurchasesPage } from './pages/PurchasesPage';
-import { SalesPage } from './pages/SalesPage';
 import { StorefrontsPage } from './pages/StorefrontsPage';
+import { TeamPage } from './pages/TeamPage';
+
+// The dashboard pulls in the charting library; load it on demand so other pages open fast.
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 
 export function App() {
   return (
@@ -21,13 +28,23 @@ export function App() {
           </SessionProvider>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route
+          index
+          element={
+            <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+              <DashboardPage />
+            </Suspense>
+          }
+        />
+        <Route path="orders" element={<OrdersPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/new" element={<NewProductPage />} />
-        <Route path="purchases" element={<PurchasesPage />} />
-        <Route path="sales" element={<SalesPage />} />
+        <Route path="products/:id" element={<ProductDetailPage />} />
         <Route path="inventory" element={<InventoryPage />} />
+        <Route path="purchases" element={<PurchasesPage />} />
+        <Route path="categories" element={<CategoriesPage />} />
         <Route path="storefronts" element={<StorefrontsPage />} />
+        <Route path="team" element={<TeamPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

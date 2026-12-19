@@ -1,16 +1,23 @@
 import type {
   Category,
+  CategoryInput,
   Company,
+  Dashboard,
   Me,
   Paged,
   Product,
   ProductInput,
   ListingInput,
   Purchase,
+  PurchaseDetail,
   PurchaseInput,
   Sale,
+  SaleDetail,
   SaleInput,
+  SaleStatus,
+  StaffUser,
   StockList,
+  StockMovement,
   StoreCategory,
   StoreConfig,
   StoreProduct,
@@ -93,6 +100,23 @@ export function createApiClient(opts: ClientOptions) {
     },
     companies: {
       list: () => request<Company[]>('GET', '/admin/companies'),
+      create: (body: { name: string; slug: string; legalName?: string; gstin?: string; invoicePrefix?: string }) =>
+        request<Company>('POST', '/admin/companies', body),
+    },
+    dashboard: {
+      get: (days = 30) => request<Dashboard>('GET', '/admin/dashboard', undefined, { days }),
+    },
+    users: {
+      list: () => request<StaffUser[]>('GET', '/admin/users'),
+      permissions: () => request<string[]>('GET', '/admin/users/permissions'),
+      create: (body: { email: string; name: string; phone?: string; password: string; isSuperAdmin?: boolean }) =>
+        request<StaffUser>('POST', '/admin/users', body),
+      update: (
+        id: string,
+        body: Partial<{ name: string; phone: string; password: string; isActive: boolean; isSuperAdmin: boolean }>,
+      ) => request<StaffUser>('PATCH', `/admin/users/${id}`, body),
+      setMemberships: (id: string, body: StaffUser['memberships']) =>
+        request<StaffUser>('PUT', `/admin/users/${id}/memberships`, body),
     },
     storefronts: {
       list: () => request<Storefront[]>('GET', '/admin/storefronts'),
@@ -108,28 +132,42 @@ export function createApiClient(opts: ClientOptions) {
         skuPrefix: string;
         attributes?: { name: string; values?: string[] }[];
       }) => request<Category>('POST', '/admin/categories', body),
+      /** `attributes`, when sent, replaces the whole list. */
+      update: (id: string, body: Partial<CategoryInput>) => request<Category>('PATCH', `/admin/categories/${id}`, body),
     },
     products: {
       list: (q: { search?: string; categoryId?: string; page?: number; pageSize?: number } = {}) =>
         request<Paged<Product>>('GET', '/admin/products', undefined, q),
       get: (id: string) => request<Product>('GET', `/admin/products/${id}`),
       create: (body: ProductInput) => request<Product>('POST', '/admin/products', body),
+      update: (id: string, body: Partial<Pick<ProductInput, 'name' | 'description' | 'status' | 'costPrice'>>) =>
+        request<Product>('PATCH', `/admin/products/${id}`, body),
       setListing: (id: string, body: ListingInput) => request<Product>('PUT', `/admin/products/${id}/listings`, body),
     },
     inventory: {
       stock: (
         q: { search?: string; categoryId?: string; outOfStock?: boolean; page?: number; pageSize?: number } = {},
       ) => request<StockList>('GET', '/admin/inventory/stock', undefined, q),
+      movements: (q: { variantId?: string; page?: number; pageSize?: number } = {}) =>
+        request<StockMovement[]>('GET', '/admin/inventory/movements', undefined, q),
     },
     purchases: {
-      list: (q: { page?: number; pageSize?: number } = {}) =>
-        request<Purchase[]>('GET', '/admin/purchases', undefined, q),
-      create: (body: PurchaseInput) => request<Purchase>('POST', '/admin/purchases', body),
+      list: (q: { search?: string; page?: number; pageSize?: number } = {}) =>
+        request<Paged<Purchase>>('GET', '/admin/purchases', undefined, q),
+      get: (id: string) => request<PurchaseDetail>('GET', `/admin/purchases/${id}`),
+      create: (body: PurchaseInput) => request<PurchaseDetail>('POST', '/admin/purchases', body),
     },
     sales: {
-      list: (q: { page?: number; pageSize?: number } = {}) => request<Sale[]>('GET', '/admin/sales', undefined, q),
-      create: (body: SaleInput) => request<Sale>('POST', '/admin/sales', body),
-      cancel: (id: string, reason?: string) => request<Sale>('POST', `/admin/sales/${id}/cancel`, { reason }),
+      list: (
+        q: { status?: SaleStatus; storefrontId?: string; search?: string; page?: number; pageSize?: number } = {},
+      ) => request<Paged<Sale>>('GET', '/admin/sales', undefined, q),
+      get: (id: string) => request<SaleDetail>('GET', `/admin/sales/${id}`),
+      create: (body: SaleInput) => request<SaleDetail>('POST', '/admin/sales', body),
+      /** companyId: the order's company (needed when viewing "All brands"). */
+      advance: (id: string, companyId: string, status: SaleStatus, note?: string) =>
+        request<SaleDetail>('PATCH', `/admin/sales/${id}/status`, { companyId, status, note }),
+      cancel: (id: string, companyId: string, reason?: string) =>
+        request<SaleDetail>('POST', `/admin/sales/${id}/cancel`, { companyId, reason }),
     },
     store: {
       config: () => request<StoreConfig>('GET', '/store/config'),

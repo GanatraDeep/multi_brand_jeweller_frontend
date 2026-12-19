@@ -7,17 +7,23 @@ declare global {
 }
 
 const TOKEN_KEY = 'jeweller.token';
-const COMPANY_KEY = 'jeweller.companyId';
+const SCOPE_KEY = 'jeweller.scope';
+
+/** "all" = every brand the user can see (the default); otherwise a company id. */
+export const ALL = 'all';
 
 export const session = {
   getToken: () => localStorage.getItem(TOKEN_KEY),
   setToken: (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY)),
-  getCompanyId: () => localStorage.getItem(COMPANY_KEY),
-  setCompanyId: (id: string) => localStorage.setItem(COMPANY_KEY, id),
+  getScope: () => localStorage.getItem(SCOPE_KEY) ?? ALL,
+  setScope: (s: string) => localStorage.setItem(SCOPE_KEY, s),
 };
 
 export const api = createApiClient({
   baseUrl: window.__APP_CONFIG__?.apiUrl ?? 'http://localhost:3000',
   getToken: session.getToken,
-  getCompanyId: session.getCompanyId,
+  getCompanyId: () => {
+    const scope = session.getScope();
+    return scope === ALL ? null : scope;
+  },
 });

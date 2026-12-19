@@ -16,6 +16,14 @@ import type {
   SaleInput,
   SaleStatus,
   StaffUser,
+  Preferences,
+  DailyReport,
+  StockReport,
+  NonMovingReport,
+  CategoryReport,
+  SkuReport,
+  StaffReport,
+  ReportRange,
   MembershipInput,
   Role,
   RoleInput,
@@ -128,9 +136,9 @@ export function createApiClient(opts: ClientOptions) {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  /** Downloads a file (e.g. an Excel template) as a Blob. */
-  async function download(path: string): Promise<Blob> {
-    return (await send('GET', path)).blob();
+  /** Downloads a file (e.g. an Excel template or report) as a Blob. */
+  async function download(path: string, query?: Query): Promise<Blob> {
+    return (await send('GET', path, undefined, query)).blob();
   }
 
   const fileForm = (file: Blob, filename: string) => {
@@ -146,11 +154,29 @@ export function createApiClient(opts: ClientOptions) {
       login: (email: string, password: string) =>
         request<{ accessToken: string }>('POST', '/auth/login', { email, password }),
       me: () => request<Me>('GET', '/auth/me'),
+      /** Keys left out are kept; null clears one. */
+      setPreferences: (body: { [K in keyof Preferences]?: Preferences[K] | null }) =>
+        request<Preferences>('PUT', '/auth/me/preferences', body),
     },
     companies: {
       list: () => request<Company[]>('GET', '/admin/companies'),
       create: (body: { name: string; slug: string; legalName?: string; gstin?: string; invoicePrefix?: string }) =>
         request<Company>('POST', '/admin/companies', body),
+    },
+    reports: {
+      daily: (date?: string) => request<DailyReport>('GET', '/admin/reports/daily', undefined, { date }),
+      stock: (q: ReportRange & { categoryId?: string; search?: string } = {}) =>
+        request<StockReport>('GET', '/admin/reports/stock', undefined, q),
+      nonMoving: (q: ReportRange & { categoryId?: string } = {}) =>
+        request<NonMovingReport>('GET', '/admin/reports/non-moving', undefined, q),
+      categories: (q: ReportRange = {}) => request<CategoryReport>('GET', '/admin/reports/categories', undefined, q),
+      sku: (q: ReportRange & { sku: string }) => request<SkuReport>('GET', '/admin/reports/sku', undefined, q),
+      staff: (q: ReportRange = {}) => request<StaffReport>('GET', '/admin/reports/staff', undefined, q),
+      /** Any report above as an Excel file. */
+      excel: (
+        report: 'daily' | 'stock' | 'non-moving' | 'categories' | 'sku' | 'staff',
+        q: Record<string, string | undefined>,
+      ) => download(`/admin/reports/${report}`, { ...q, format: 'xlsx' }),
     },
     dashboard: {
       get: (days = 30) => request<Dashboard>('GET', '/admin/dashboard', undefined, { days }),

@@ -24,6 +24,22 @@ export interface Me {
   isSuperAdmin: boolean;
   memberships: { companyId: string; isCompanyAdmin: boolean; permissions: string[] }[];
   companies: { id: string; name: string; slug: string }[];
+  preferences: Preferences;
+}
+
+/** One row of the sidebar layout: a heading, a sub-heading, or a link (sub = inside the sub-heading above). */
+export type SidebarRow =
+  | { t: 'h'; id: string; title: string }
+  | { t: 's'; id: string; title: string }
+  | { t: 'l'; key: string; label?: string; sub?: boolean };
+
+export interface SidebarLayout {
+  rows: SidebarRow[];
+  hidden: string[];
+}
+
+export interface Preferences {
+  sidebar?: SidebarLayout;
 }
 
 export interface Company {
@@ -490,3 +506,126 @@ export interface CustomerDetail {
     storefront: { name: string } | null;
   }[];
 }
+
+// ── Reports ──
+
+export type MethodTotals = Record<'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'OTHER', number>;
+
+export interface DailyReport {
+  date: string;
+  inventory: {
+    pieces: number;
+    value: number;
+    outOfStock: { sku: string; name: string; category: string; imageUrl: string | null }[];
+  };
+  sales: {
+    total: number;
+    orders: number;
+    paidAtSale: number;
+    credit: number;
+    received: MethodTotals;
+    receivedTotal: number;
+  };
+  purchases: { total: number; bills: number; credit: number; paid: MethodTotals; paidTotal: number };
+  outstanding: {
+    receivableThisYear: number;
+    receivableTillDate: number;
+    payableThisYear: number;
+    payableTillDate: number;
+  };
+  cashBank: {
+    cashIn: number;
+    cashOut: number;
+    cashNet: number;
+    onlineIn: number;
+    onlineOut: number;
+    onlineNet: number;
+  };
+  companies: { id: string; name: string; sales: number; orders: number; collected: number; receivable: number }[];
+}
+
+export interface StockReport {
+  from: string;
+  to: string;
+  items: {
+    sku: string;
+    name: string;
+    category: string;
+    imageUrl: string | null;
+    opening: number;
+    inward: number;
+    outward: number;
+    closing: number;
+    closingValue: number;
+    status: 'IN' | 'LOW' | 'OUT';
+  }[];
+  totals: { opening: number; inward: number; outward: number; closing: number; closingValue: number };
+}
+
+export interface NonMovingReport {
+  from: string;
+  to: string;
+  items: {
+    sku: string;
+    name: string;
+    category: string;
+    imageUrl: string | null;
+    quantity: number;
+    value: number;
+    lastSold: string | null;
+    addedAt: string;
+  }[];
+  totals: { skus: number; pieces: number; value: number };
+}
+
+export interface CategoryReport {
+  from: string;
+  to: string;
+  items: {
+    id: string;
+    name: string;
+    skuPrefix: string;
+    imageUrl: string | null;
+    salesQty: number;
+    salesValue: number;
+    orders: number;
+    purchaseQty: number;
+    purchaseValue: number;
+    topSkus: { sku: string; name: string; quantity: number; revenue: number }[];
+  }[];
+  totals: { salesQty: number; salesValue: number; purchaseQty: number; purchaseValue: number };
+}
+
+export interface SkuReport {
+  from: string;
+  to: string;
+  product: { id: string; sku: string; name: string; imageUrl: string | null };
+  skus: string[];
+  inStock: number;
+  timesSold: number;
+  pieces: number;
+  revenue: number;
+  byStorefront: { name: string; quantity: number; revenue: number; orders: number }[];
+  byDay: { date: string; quantity: number }[];
+  orders: {
+    id: string;
+    number: string;
+    saleDate: string;
+    company: string;
+    storefront: string | null;
+    sku: string;
+    quantity: number;
+    lineTotal: number;
+  }[];
+}
+
+export interface StaffReport {
+  from: string;
+  to: string;
+  items: { id: string; name: string; sold: number; soldValue: number; steps: Partial<Record<string, number>> }[];
+}
+
+export type ReportRange = {
+  from?: string;
+  to?: string;
+};

@@ -1,78 +1,175 @@
-import {
-  Boxes,
-  ChevronDown,
-  ClipboardList,
-  Gem,
-  Contact,
-  LayoutDashboard,
-  ScanBarcode,
-  LogOut,
-  Menu,
-  ShoppingBag,
-  Store,
-  Tags,
-  Users,
-  X,
-} from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { ALL } from '../lib/api';
+import { buildSidebar, type NavLinkNode, type NavSection, normalizeSidebar } from '../lib/nav';
 import { useSession } from '../lib/session';
 import { BrandMark, Credits, PRODUCT_NAME } from './Brand';
+import { SidebarEditor } from './SidebarEditor';
 import { BrandDot, cx } from './ui';
 
-const nav = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/orders', label: 'Orders', icon: ShoppingBag },
-  { to: '/customers', label: 'Customers', icon: Contact },
-  { to: '/products', label: 'Products', icon: Gem },
-  { to: '/inventory', label: 'Inventory', icon: Boxes },
-  { to: '/purchases', label: 'Purchases', icon: ClipboardList },
-  { to: '/labels', label: 'Barcode labels', icon: ScanBarcode },
-  { to: '/categories', label: 'Categories', icon: Tags },
-  { to: '/storefronts', label: 'Storefronts', icon: Store },
-  { to: '/team', label: 'Team', icon: Users, superOnly: true },
-];
+const COLLAPSED_KEY = 'ratnakosh.sidebar.collapsed';
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function useCollapsed() {
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]'));
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = (id: string) =>
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (!next.delete(id)) next.add(id);
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      return next;
+    });
+  return { collapsed, toggle };
+}
+
+function NavItemLink({ node, onNavigate, nested }: { node: NavLinkNode; onNavigate?: () => void; nested?: boolean }) {
+  const Icon = node.item.icon;
+  return (
+    <NavLink
+      to={node.item.to}
+      end={node.item.to === '/'}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cx(
+          'group flex items-center gap-3 rounded-xl px-3 text-sm font-medium transition',
+          nested ? 'py-2' : 'py-2.5',
+          isActive ? 'bg-white/10 text-white' : 'text-ink-300 hover:bg-white/5 hover:text-white',
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <Icon
+            className={cx(
+              nested ? 'size-4' : 'size-[18px]',
+              isActive ? 'text-gold-300' : 'text-ink-400 group-hover:text-ink-200',
+            )}
+          />
+          <span className="truncate">{node.label}</span>
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+/** Sidebar navigation drawn from the sections; also used as the live preview in the editor. */
+export function SidebarNav({ sections, onNavigate }: { sections: NavSection[]; onNavigate?: () => void }) {
+  const { collapsed, toggle } = useCollapsed();
+  const { pathname } = useLocation();
+  const isActive = (to: string) => (to === '/' ? pathname === '/' : pathname.startsWith(to));
+  return (
+    <nav className="flex flex-col gap-4">
+      {sections.map((s) => {
+        const closed =
+          collapsed.has(s.id) &&
+          !s.entries.some((e) => (e.kind === 'link' ? isActive(e.item.to) : e.links.some((l) => isActive(l.item.to))));
+        return (
+          <div key={s.id}>
+            {s.title && (
+              <button
+                type="button"
+                onClick={() => toggle(s.id)}
+                className="mb-1 flex w-full items-center justify-between px-3 text-[10px] font-semibold tracking-[0.18em] text-ink-500 uppercase hover:text-ink-300"
+              >
+                {s.title}
+                <ChevronDown className={cx('size-3 transition', closed && '-rotate-90')} />
+              </button>
+            )}
+            {!closed && (
+              <div className="flex flex-col gap-0.5">
+                {s.entries.map((e) =>
+                  e.kind === 'link' ? (
+                    <NavItemLink key={e.item.key} node={e} onNavigate={onNavigate} />
+                  ) : (
+                    <NavGroup
+                      key={e.id}
+                      id={e.id}
+                      title={e.title}
+                      links={e.links}
+                      collapsed={collapsed}
+                      toggle={toggle}
+                      isActive={isActive}
+                      onNavigate={onNavigate}
+                    />
+                  ),
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+function NavGroup({
+  id,
+  title,
+  links,
+  collapsed,
+  toggle,
+  isActive,
+  onNavigate,
+}: {
+  id: string;
+  title: string;
+  links: NavLinkNode[];
+  collapsed: Set<string>;
+  toggle: (id: string) => void;
+  isActive: (to: string) => boolean;
+  onNavigate?: () => void;
+}) {
+  const open = !collapsed.has(id) || links.some((l) => isActive(l.item.to));
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => toggle(id)}
+        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-ink-200 transition hover:bg-white/5 hover:text-white"
+      >
+        <ChevronRight className={cx('size-4 text-ink-500 transition', open && 'rotate-90')} />
+        <span className="truncate">{title || 'Untitled'}</span>
+      </button>
+      {open && (
+        <div className="ml-5 flex flex-col gap-0.5 border-l border-white/10 pl-2">
+          {links.map((l) => (
+            <NavItemLink key={l.item.key} node={l} onNavigate={onNavigate} nested />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Sidebar({ onNavigate, onCustomize }: { onNavigate?: () => void; onCustomize: () => void }) {
   const { me } = useSession();
+  const sections = useMemo(() => buildSidebar(normalizeSidebar(me.preferences?.sidebar, me.isSuperAdmin)), [me]);
   return (
     <div className="flex h-full flex-col bg-ink-950 px-3 py-5 text-ink-300">
-      <div className="mb-8 flex items-center gap-2.5 px-3">
+      <div className="mb-6 flex items-center gap-2.5 px-3">
         <BrandMark className="size-9" />
         <div>
           <p className="font-display text-lg leading-tight text-white">{PRODUCT_NAME}</p>
           <p className="text-[10px] tracking-[0.2em] text-gold-300/80 uppercase">Jewellery suite</p>
         </div>
       </div>
-      <nav className="flex flex-col gap-0.5">
-        {nav
-          .filter((n) => !n.superOnly || me.isSuperAdmin)
-          .map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.to === '/'}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                cx(
-                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
-                  isActive ? 'bg-white/10 text-white' : 'text-ink-300 hover:bg-white/5 hover:text-white',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <n.icon
-                    className={cx('size-[18px]', isActive ? 'text-gold-300' : 'text-ink-400 group-hover:text-ink-200')}
-                  />
-                  {n.label}
-                </>
-              )}
-            </NavLink>
-          ))}
-      </nav>
-      <div className="mt-auto space-y-3">
+      <div className="-mx-1 flex-1 overflow-y-auto px-1 pb-4">
+        <SidebarNav sections={sections} onNavigate={onNavigate} />
+      </div>
+      <div className="space-y-3 pt-3">
+        <button
+          type="button"
+          onClick={onCustomize}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-ink-400 transition hover:bg-white/5 hover:text-white"
+        >
+          <PanelLeft className="size-4" /> Customise sidebar
+        </button>
         <div className="rounded-xl bg-white/5 p-3">
           <p className="truncate text-sm font-medium text-white">{me.name}</p>
           <p className="truncate text-xs text-ink-400">{me.isSuperAdmin ? 'Super admin' : me.email}</p>
@@ -151,13 +248,14 @@ function ScopeSwitcher() {
 export function Layout() {
   const { logout } = useSession();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   const location = useLocation();
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
   return (
     <div className="min-h-screen lg:pl-64">
       <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block">
-        <Sidebar />
+        <Sidebar onCustomize={() => setCustomizing(true)} />
       </aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -168,7 +266,13 @@ export function Layout() {
             onClick={() => setMobileOpen(false)}
           />
           <div className="relative h-full w-72 shadow-pop">
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
+            <Sidebar
+              onNavigate={() => setMobileOpen(false)}
+              onCustomize={() => {
+                setMobileOpen(false);
+                setCustomizing(true);
+              }}
+            />
             <button
               type="button"
               aria-label="Close menu"
@@ -200,6 +304,7 @@ export function Layout() {
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
         <Outlet />
       </main>
+      <SidebarEditor open={customizing} onClose={() => setCustomizing(false)} />
     </div>
   );
 }

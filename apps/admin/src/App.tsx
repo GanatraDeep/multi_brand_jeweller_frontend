@@ -14,6 +14,7 @@ import { OrdersPage } from './pages/OrdersPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { PurchasesPage } from './pages/PurchasesPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { StorefrontsPage } from './pages/StorefrontsPage';
 import { TeamPage } from './pages/TeamPage';
 
@@ -39,6 +40,7 @@ export function App() {
             </Suspense>
           }
         />
+        <Route path="reports" element={<ReportsPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="products" element={<ProductsPage />} />

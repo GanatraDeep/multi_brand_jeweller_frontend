@@ -32,7 +32,11 @@ at the server.
 
 ## Local development
 
-Run the backend first (`http://localhost:3000`, seeded with the four brands). Then:
+To run the whole system in Docker (database, API, admin, storefronts) with one command, see
+[Run everything locally with Docker](https://github.com/GanatraDeep/multi_brand_jeweller_backend#run-everything-locally-with-docker-windows-macos-linux)
+in the backend README.
+
+For hot reload while coding, run the backend first (`http://localhost:3000`, seeded with the four brands). Then:
 
 ```bash
 pnpm install

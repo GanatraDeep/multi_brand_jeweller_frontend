@@ -3,11 +3,11 @@ import {
   ChevronDown,
   ClipboardList,
   Gem,
+  Contact,
   LayoutDashboard,
   ScanBarcode,
   LogOut,
   Menu,
-  Package,
   ShoppingBag,
   Store,
   Tags,
@@ -18,11 +18,13 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { ALL } from '../lib/api';
 import { useSession } from '../lib/session';
+import { BrandMark, Credits, PRODUCT_NAME } from './Brand';
 import { BrandDot, cx } from './ui';
 
 const nav = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/orders', label: 'Orders', icon: ShoppingBag },
+  { to: '/customers', label: 'Customers', icon: Contact },
   { to: '/products', label: 'Products', icon: Gem },
   { to: '/inventory', label: 'Inventory', icon: Boxes },
   { to: '/purchases', label: 'Purchases', icon: ClipboardList },
@@ -37,12 +39,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-ink-950 px-3 py-5 text-ink-300">
       <div className="mb-8 flex items-center gap-2.5 px-3">
-        <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 to-gold-600 text-ink-950">
-          <Package className="size-5" />
-        </div>
+        <BrandMark className="size-9" />
         <div>
-          <p className="font-display text-lg leading-tight text-white">Atelier</p>
-          <p className="text-[11px] tracking-[0.2em] text-gold-300/80 uppercase">Jewellery ERP</p>
+          <p className="font-display text-lg leading-tight text-white">{PRODUCT_NAME}</p>
+          <p className="text-[10px] tracking-[0.2em] text-gold-300/80 uppercase">Jewellery suite</p>
         </div>
       </div>
       <nav className="flex flex-col gap-0.5">
@@ -72,9 +72,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </NavLink>
           ))}
       </nav>
-      <div className="mt-auto rounded-xl bg-white/5 p-3">
-        <p className="truncate text-sm font-medium text-white">{me.name}</p>
-        <p className="truncate text-xs text-ink-400">{me.isSuperAdmin ? 'Super admin' : me.email}</p>
+      <div className="mt-auto space-y-3">
+        <div className="rounded-xl bg-white/5 p-3">
+          <p className="truncate text-sm font-medium text-white">{me.name}</p>
+          <p className="truncate text-xs text-ink-400">{me.isSuperAdmin ? 'Super admin' : me.email}</p>
+        </div>
+        <Credits className="px-3" />
       </div>
     </div>
   );

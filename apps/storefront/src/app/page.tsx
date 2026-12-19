@@ -96,6 +96,34 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         </section>
       )}
 
+      {!params.category && page === 1 && categories.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 sm:pt-20">
+          <p className="text-xs font-semibold tracking-[0.25em] text-brand uppercase">Shop by category</p>
+          <div className="no-scrollbar -mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {categories.map((c) => (
+              <Link
+                key={c.id}
+                href={href({ category: c.slug, page: undefined })}
+                className="group relative aspect-[4/5] w-44 shrink-0 snap-start overflow-hidden rounded-2xl bg-gradient-to-br from-brand-soft to-stone-200 sm:w-auto"
+              >
+                {c.imageUrl && (
+                  <img
+                    src={c.imageUrl}
+                    alt=""
+                    className="absolute inset-0 size-full object-cover transition duration-700 group-hover:scale-105"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-black/0" />
+                <div className="absolute inset-x-0 bottom-0 p-4">
+                  <p className="font-display text-xl text-white sm:text-2xl">{c.name}</p>
+                  <p className="mt-0.5 text-xs tracking-wide text-white/80">Explore →</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section id="collection" className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-14 sm:px-6 sm:pt-20">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>

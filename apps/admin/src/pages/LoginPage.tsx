@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
-import { ArrowRight, Package } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { BrandMark, Credits, PRODUCT_NAME, PRODUCT_TAGLINE } from '../components/Brand';
 import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ErrorText, Field, Spinner } from '../components/ui';
@@ -30,10 +31,8 @@ export function LoginPage() {
         <div className="absolute -right-8 -bottom-8 size-[20rem] rounded-full border border-gold-300/20" />
         <div className="relative flex h-full flex-col justify-between p-12 text-white">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 to-gold-600 text-ink-950">
-              <Package className="size-5" />
-            </div>
-            <span className="font-display text-xl">Atelier</span>
+            <BrandMark className="size-10" />
+            <span className="font-display text-xl">{PRODUCT_NAME}</span>
           </div>
           <div>
             <p className="font-display text-5xl leading-tight font-light">
@@ -45,7 +44,10 @@ export function LoginPage() {
               Products, stock, orders and every storefront, managed from a single place.
             </p>
           </div>
-          <p className="text-xs tracking-[0.25em] text-ink-500 uppercase">Multi-brand jewellery ERP</p>
+          <div className="flex items-end justify-between gap-6">
+            <p className="text-xs tracking-[0.25em] text-ink-500 uppercase">{PRODUCT_TAGLINE}</p>
+            <Credits className="text-right" />
+          </div>
         </div>
       </div>
 
@@ -85,6 +87,7 @@ export function LoginPage() {
             )}
           </button>
           <ErrorText error={login.error} />
+          <Credits tone="light" className="mt-10 text-center lg:hidden" />
         </form>
       </div>
     </div>

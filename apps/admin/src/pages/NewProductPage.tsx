@@ -1,6 +1,7 @@
 import { formatInr, type ListingInput } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ImagePlus, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ImageGalleryEditor } from '../components/ImageUploader';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -37,7 +38,6 @@ export function NewProductPage() {
   const [categoryId, setCategoryId] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [images, setImages] = useState<string[]>([]);
-  const [imageInput, setImageInput] = useState('');
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
   const [listings, setListings] = useState<Record<string, ListingDraft>>({});
@@ -58,15 +58,6 @@ export function NewProductPage() {
       const cur = prev[attr] ?? [];
       return { ...prev, [attr]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] };
     });
-
-  const addImage = () => {
-    const urls = imageInput
-      .split(/\s+/)
-      .map((u) => u.trim())
-      .filter((u) => /^https?:\/\//.test(u));
-    if (urls.length) setImages((prev) => [...prev, ...urls.filter((u) => !prev.includes(u))]);
-    setImageInput('');
-  };
 
   const create = useMutation({
     mutationFn: () => {
@@ -166,51 +157,8 @@ export function NewProductPage() {
             </div>
           </Card>
 
-          <Card
-            title="Images"
-            action={
-              <span className="text-xs text-ink-400">Paste image links; direct upload comes with cloud storage</span>
-            }
-          >
-            <div className="flex gap-2">
-              <input
-                className="input"
-                placeholder="https://…/ring-front.jpg"
-                value={imageInput}
-                onChange={(e) => setImageInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addImage();
-                  }
-                }}
-              />
-              <button type="button" className="btn-secondary" onClick={addImage}>
-                <ImagePlus className="size-4" /> Add
-              </button>
-            </div>
-            {images.length > 0 && (
-              <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
-                {images.map((url, i) => (
-                  <div key={url} className="group relative aspect-square overflow-hidden rounded-xl bg-ink-100">
-                    <img src={url} alt="" className="size-full object-cover" />
-                    {i === 0 && (
-                      <span className="absolute bottom-1 left-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-medium">
-                        Cover
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-white/90 opacity-0 transition group-hover:opacity-100"
-                      onClick={() => setImages((prev) => prev.filter((u) => u !== url))}
-                      aria-label="Remove image"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+          <Card title="Images" action={<span className="text-xs text-ink-400">The first image is the cover</span>}>
+            <ImageGalleryEditor images={images} onChange={setImages} />
           </Card>
 
           {category && category.attributes.length > 0 && (

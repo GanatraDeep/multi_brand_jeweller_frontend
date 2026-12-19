@@ -1,9 +1,10 @@
-import { formatInr, type PaymentMethod } from '@jeweller/api';
+import { formatInr, type PaymentInput, type PaymentMethod } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PackagePlus, Plus, Printer, Search, Truck } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
 import { Badge, Card, Drawer, EmptyState, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { ALL, api } from '../lib/api';
@@ -151,6 +152,16 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
   const p = purchase.data;
   const navigate = useNavigate();
   const due = p ? Number(p.total) - Number(p.amountPaid) : 0;
+  const qc = useQueryClient();
+  const pay = useMutation({
+    mutationFn: (body: PaymentInput) => api.purchases.recordPayment(p!.id, p!.companyId, body),
+    onSuccess: (u) => {
+      qc.setQueryData(['purchase', id], u);
+      void qc.invalidateQueries({ queryKey: ['purchases'] });
+      void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      toast.success(`Payment saved on ${u.number}`);
+    },
+  });
   return (
     <Drawer
       open={!!id}
@@ -199,6 +210,16 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
               </p>
             </div>
           </div>
+          {due > 0 && (
+            <RecordPayment
+              due={due}
+              label="Record a payment to the supplier"
+              pending={pay.isPending}
+              error={pay.error}
+              onSubmit={(body) => pay.mutate(body)}
+            />
+          )}
+          <PaymentHistory payments={p.payments} />
           <div className="table-wrap rounded-xl ring-1 ring-ink-100">
             <table className="table">
               <thead>

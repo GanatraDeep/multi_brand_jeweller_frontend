@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Printer } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { ImageGalleryEditor } from '../components/ImageUploader';
 import { PricingEditor } from '../components/PricingEditor';
 import { Badge, Card, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
@@ -37,6 +38,19 @@ export function ProductDetailPage() {
       qc.setQueryData(['product', id], updated);
       void qc.invalidateQueries({ queryKey: ['products'] });
       toast.success('Product saved');
+    },
+  });
+
+  const saveImages = useMutation({
+    mutationFn: (urls: string[]) =>
+      api.products.setImages(
+        id!,
+        urls.map((url) => ({ url })),
+      ),
+    onSuccess: (updated) => {
+      qc.setQueryData(['product', id], updated);
+      void qc.invalidateQueries({ queryKey: ['products'] });
+      toast.success('Images updated');
     },
   });
 
@@ -101,6 +115,17 @@ export function ProductDetailPage() {
               </div>
             )}
           </div>
+          <Card title="Manage images">
+            <ImageGalleryEditor
+              images={p.images.map((i) => i.url)}
+              onChange={(urls) => {
+                setImage(0);
+                saveImages.mutate(urls);
+              }}
+            />
+            {saveImages.isPending && <p className="mt-2 text-xs text-ink-400">Saving…</p>}
+            <ErrorText error={saveImages.error} />
+          </Card>
           <Card title="Variants and stock">
             <ul className="divide-y divide-ink-100">
               {p.variants.map((v) => (

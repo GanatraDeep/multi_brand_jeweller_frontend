@@ -1,8 +1,9 @@
-import { formatInr, type PaymentMethod, type SaleStatus } from '@jeweller/api';
+import { formatInr, type PaymentInput, type PaymentMethod, type SaleStatus } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, Search, ShoppingBag, XCircle } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
 import {
   Badge,
@@ -215,6 +216,14 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
       toast.success(`Order ${u.number} cancelled; stock returned`);
     },
   });
+  const pay = useMutation({
+    mutationFn: (p: PaymentInput) => api.sales.recordPayment(s!.id, s!.companyId, p),
+    onSuccess: (u) => {
+      refresh(u);
+      void qc.invalidateQueries({ queryKey: ['customers'] });
+      toast.success(`Payment saved on ${u.number}`);
+    },
+  });
   const next = s ? nextStep(s.status) : null;
   const stepIndex = s ? ORDER_STEPS.indexOf(s.status) : -1;
   const due = s ? Number(s.total) - Number(s.amountPaid) : 0;
@@ -305,6 +314,17 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
               </p>
             </div>
           </div>
+
+          {due > 0 && s.status !== 'CANCELLED' && (
+            <RecordPayment
+              due={due}
+              label="Record a payment received"
+              pending={pay.isPending}
+              error={pay.error}
+              onSubmit={(p) => pay.mutate(p)}
+            />
+          )}
+          <PaymentHistory payments={s.payments} />
 
           <div className="card overflow-hidden">
             <ul className="divide-y divide-ink-100">

@@ -4,6 +4,7 @@ import { Pencil, Plus, Shapes, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Card, Drawer, EmptyState, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
+import { SingleImageField } from '../components/ImageUploader';
 import { api } from '../lib/api';
 
 interface AttrDraft {
@@ -53,9 +54,13 @@ export function CategoriesPage() {
             <Card key={c.id} className="group relative transition hover:shadow-pop">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-100 to-gold-50 font-display text-lg text-gold-700">
-                    {c.skuPrefix}
-                  </span>
+                  {c.imageUrl ? (
+                    <img src={c.imageUrl} alt="" className="size-12 rounded-2xl object-cover ring-1 ring-ink-200" />
+                  ) : (
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-100 to-gold-50 font-display text-lg text-gold-700">
+                      {c.skuPrefix}
+                    </span>
+                  )}
                   <div>
                     <p className="font-display text-lg">{c.name}</p>
                     <p className="text-xs text-ink-400">{c._count?.products ?? 0} products</p>
@@ -104,12 +109,14 @@ function CategoryDrawer({ category, onClose }: { category: Category | 'new' | nu
   const [skuPrefix, setSkuPrefix] = useState('');
   const [skuPadding, setSkuPadding] = useState('3');
   const [attrs, setAttrs] = useState<AttrDraft[]>([]);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!category) return;
     setName(existing?.name ?? '');
     setSkuPrefix(existing?.skuPrefix ?? '');
     setSkuPadding(String(existing?.skuPadding ?? 3));
+    setImageUrl(existing?.imageUrl ?? null);
     setAttrs(
       existing?.attributes.map((a) => ({ key: ++seq, name: a.name, values: a.values.join(', ') })) ?? [
         { key: ++seq, name: 'Size', values: '' },
@@ -134,6 +141,7 @@ function CategoryDrawer({ category, onClose }: { category: Category | 'new' | nu
         slug: existing?.slug ?? slugify(name),
         skuPrefix,
         skuPadding: Number(skuPadding),
+        imageUrl,
         attributes,
       };
       return existing ? api.categories.update(existing.id, body) : api.categories.create(body);
@@ -180,6 +188,11 @@ function CategoryDrawer({ category, onClose }: { category: Category | 'new' | nu
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
+        <div>
+          <p className="label">Cover image</p>
+          <SingleImageField value={imageUrl} onChange={setImageUrl} />
+          <p className="mt-1.5 text-xs text-ink-400">Shown on the storefront's "Shop by category" tiles.</p>
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <Field label="SKU prefix" hint="1 to 6 letters">
             <input

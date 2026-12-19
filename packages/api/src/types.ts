@@ -75,6 +75,7 @@ export interface Category {
   skuPrefix: string;
   skuPadding: number;
   nextSkuNumber: number;
+  imageUrl: string | null;
   attributes: { id: string; name: string; values: string[]; sortOrder: number }[];
   _count?: { products: number };
 }
@@ -85,6 +86,7 @@ export interface CategoryInput {
   skuPrefix: string;
   skuPadding?: number;
   isActive?: boolean;
+  imageUrl?: string | null;
   attributes?: { name: string; values?: string[]; sortOrder?: number }[];
 }
 
@@ -198,6 +200,7 @@ export interface Purchase {
 }
 
 export interface PurchaseDetail extends Purchase {
+  payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string; reference: string | null }[];
   items: {
     id: string;
     quantity: number;
@@ -254,7 +257,7 @@ export interface SaleDetail extends Sale {
     discount: Decimal;
     lineTotal: Decimal;
   }[];
-  payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string }[];
+  payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string; reference: string | null }[];
   events: { id: string; status: SaleStatus; note: string | null; createdAt: string; user: { name: string } }[];
   createdBy: { name: string };
 }
@@ -299,6 +302,7 @@ export interface StoreCategory {
   id: string;
   name: string;
   slug: string;
+  imageUrl: string | null;
   attributes: { name: string; values: string[] }[];
 }
 
@@ -356,4 +360,49 @@ export interface LabelTemplate {
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+// ── Media, payments, customers ──
+
+export interface StoredImage {
+  url: string;
+  width: number;
+  height: number;
+  bytes: number;
+  originalBytes: number;
+}
+
+export interface PaymentInput {
+  amount: number;
+  method: Exclude<PaymentMethod, 'CREDIT'>;
+  reference?: string;
+  notes?: string;
+}
+
+export interface CustomerRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  type: 'D2C' | 'B2B';
+  company: { id: string; name: string };
+  orders: number;
+  spent: number;
+  due: number;
+  lastOrderAt: string | null;
+}
+
+export interface CustomerList extends Paged<CustomerRow> {
+  summary: { customers: number; due: number };
+}
+
+export interface CustomerDetail {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  gstin: string | null;
+  address: string | null;
+  company: { id: string; name: string };
+  sales: { id: string; number: string; saleDate: string; status: SaleStatus; total: Decimal; amountPaid: Decimal; paymentStatus: PaymentStatus; storefront: { name: string } | null }[];
 }

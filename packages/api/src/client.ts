@@ -17,6 +17,10 @@ import type {
   SaleStatus,
   StaffUser,
   StockList,
+  StoredImage,
+  CustomerList,
+  CustomerDetail,
+  PaymentInput,
   LabelConfig,
   LabelTemplate,
   StockMovement,
@@ -79,13 +83,15 @@ export function createApiClient(opts: ClientOptions) {
     if (token) headers.Authorization = `Bearer ${token}`;
     const companyId = opts.getCompanyId?.();
     if (companyId) headers['X-Company-Id'] = companyId;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    // FormData sets its own multipart Content-Type with the boundary.
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
     const res = await doFetch(buildUrl(opts.baseUrl, path, query), {
       ...opts.init,
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
     const text = await res.text();
     const data = text ? JSON.parse(text) : undefined;
@@ -144,7 +150,24 @@ export function createApiClient(opts: ClientOptions) {
       create: (body: ProductInput) => request<Product>('POST', '/admin/products', body),
       update: (id: string, body: Partial<Pick<ProductInput, 'name' | 'description' | 'status' | 'costPrice'>>) =>
         request<Product>('PATCH', `/admin/products/${id}`, body),
+      setImages: (id: string, images: { url: string; alt?: string }[]) =>
+        request<Product>('PUT', `/admin/products/${id}/images`, { images }),
       setListing: (id: string, body: ListingInput) => request<Product>('PUT', `/admin/products/${id}/listings`, body),
+    },
+    media: {
+      /** Uploads an image file of any size; the server stores it as compressed WebP. */
+      upload: (file: Blob, filename = 'image') => {
+        const form = new FormData();
+        form.append('file', file, filename);
+        return request<StoredImage>('POST', '/admin/media', form);
+      },
+      /** The server downloads a public image link and stores it as compressed WebP. */
+      importUrl: (url: string) => request<StoredImage>('POST', '/admin/media/import', { url }),
+    },
+    customers: {
+      list: (q: { search?: string; owing?: boolean; page?: number; pageSize?: number } = {}) =>
+        request<CustomerList>('GET', '/admin/customers', undefined, q),
+      get: (id: string) => request<CustomerDetail>('GET', `/admin/customers/${id}`),
     },
     labelTemplates: {
       list: () => request<LabelTemplate[]>('GET', '/admin/label-templates'),
@@ -165,6 +188,8 @@ export function createApiClient(opts: ClientOptions) {
       list: (q: { search?: string; page?: number; pageSize?: number } = {}) =>
         request<Paged<Purchase>>('GET', '/admin/purchases', undefined, q),
       get: (id: string) => request<PurchaseDetail>('GET', `/admin/purchases/${id}`),
+      recordPayment: (id: string, companyId: string, body: PaymentInput) =>
+        request<PurchaseDetail>('POST', `/admin/purchases/${id}/payments`, { ...body, companyId }),
       create: (body: PurchaseInput) => request<PurchaseDetail>('POST', '/admin/purchases', body),
     },
     sales: {
@@ -172,6 +197,8 @@ export function createApiClient(opts: ClientOptions) {
         q: { status?: SaleStatus; storefrontId?: string; search?: string; page?: number; pageSize?: number } = {},
       ) => request<Paged<Sale>>('GET', '/admin/sales', undefined, q),
       get: (id: string) => request<SaleDetail>('GET', `/admin/sales/${id}`),
+      recordPayment: (id: string, companyId: string, body: PaymentInput) =>
+        request<SaleDetail>('POST', `/admin/sales/${id}/payments`, { ...body, companyId }),
       create: (body: SaleInput) => request<SaleDetail>('POST', '/admin/sales', body),
       /** companyId: the order's company (needed when viewing "All brands"). */
       advance: (id: string, companyId: string, status: SaleStatus, note?: string) =>

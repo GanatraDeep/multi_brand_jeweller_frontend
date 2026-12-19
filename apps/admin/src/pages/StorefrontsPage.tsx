@@ -4,6 +4,7 @@ import { ExternalLink, Globe, Pencil, Plus, Store } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Card, cx, Drawer, EmptyState, ErrorText, Field, PageHeader, Spinner } from '../components/ui';
+import { SingleImageField } from '../components/ImageUploader';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 
@@ -301,15 +302,10 @@ function StorefrontDrawer({ storefront, onClose }: { storefront: Storefront | 'n
             <input className="input" value={tagline} onChange={(e) => setTagline(e.target.value)} />
           </Field>
         </div>
-        <Field label="Logo URL">
-          <input
-            className="input"
-            type="url"
-            placeholder="https://…"
-            value={logoUrl}
-            onChange={(e) => setLogoUrl(e.target.value)}
-          />
-        </Field>
+        <div>
+          <p className="label">Logo</p>
+          <SingleImageField value={logoUrl || null} onChange={(u) => setLogoUrl(u ?? '')} round />
+        </div>
         <Field
           label="Domains"
           hint="One per line; the first is the main domain. Use name.localhost while testing locally."

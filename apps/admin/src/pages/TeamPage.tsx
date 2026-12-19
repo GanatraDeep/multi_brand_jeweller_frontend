@@ -1,6 +1,6 @@
-import type { StaffUser } from '@jeweller/api';
+import type { Role, StaffUser } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Crown, Plus, ShieldCheck, Users } from 'lucide-react';
+import { Crown, KeyRound, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -13,6 +13,7 @@ import {
   ErrorText,
   Field,
   PageHeader,
+  Segmented,
   Skeleton,
   Spinner,
 } from '../components/ui';
@@ -31,13 +32,11 @@ const PERMISSION_LABELS: Record<string, string> = {
   'users.manage': 'Manage team',
 };
 
-const ROLE_PRESETS: { label: string; permissions: string[] }[] = [
-  { label: 'Sales', permissions: ['products.read', 'inventory.read', 'sales.read', 'sales.write'] },
-  {
-    label: 'Warehouse',
-    permissions: ['products.read', 'inventory.read', 'purchases.read', 'purchases.write', 'sales.read'],
-  },
-  { label: 'Catalogue', permissions: ['products.read', 'products.write', 'prices.write', 'inventory.read'] },
+const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
+  { title: 'Catalogue', keys: ['products.read', 'products.write', 'prices.write'] },
+  { title: 'Stock and purchases', keys: ['inventory.read', 'purchases.read', 'purchases.write'] },
+  { title: 'Orders', keys: ['sales.read', 'sales.write'] },
+  { title: 'Team', keys: ['users.manage'] },
 ];
 
 const initials = (name: string) =>
@@ -49,21 +48,49 @@ const initials = (name: string) =>
     .toUpperCase();
 
 export function TeamPage() {
-  const { companies } = useSession();
-  const users = useQuery({ queryKey: ['users'], queryFn: api.users.list });
+  const [tab, setTab] = useState<'members' | 'roles'>('members');
+  const [editingRole, setEditingRole] = useState<Role | 'new' | null>(null);
   const [editing, setEditing] = useState<StaffUser | 'new' | null>(null);
-
   return (
     <>
       <PageHeader
         title="Team"
-        subtitle="Give each person access to the brands they work on, with only the actions they need."
+        subtitle="Create roles once, then give each person a role in each brand they work on."
         actions={
-          <button type="button" className="btn-gold" onClick={() => setEditing('new')}>
-            <Plus className="size-4" /> Add member
-          </button>
+          tab === 'members' ? (
+            <button type="button" className="btn-gold" onClick={() => setEditing('new')}>
+              <Plus className="size-4" /> Add member
+            </button>
+          ) : (
+            <button type="button" className="btn-gold" onClick={() => setEditingRole('new')}>
+              <Plus className="size-4" /> New role
+            </button>
+          )
         }
       />
+      <div className="mb-5">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'members', label: 'Members' },
+            { value: 'roles', label: 'Roles' },
+          ]}
+        />
+      </div>
+      {tab === 'members' ? <Members onEdit={setEditing} /> : <Roles onEdit={setEditingRole} />}
+      <MemberDrawer user={editing} onClose={() => setEditing(null)} />
+      <RoleDrawer role={editingRole} onClose={() => setEditingRole(null)} />
+    </>
+  );
+}
+
+function Members({ onEdit }: { onEdit: (u: StaffUser) => void }) {
+  const { companies } = useSession();
+  const users = useQuery({ queryKey: ['users'], queryFn: api.users.list });
+  const setEditing = onEdit;
+  return (
+    <>
       {users.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : !users.data?.length ? (
@@ -107,7 +134,12 @@ export function TeamPage() {
                     return (
                       <Badge key={m.companyId}>
                         <BrandDot color={c?.color} className="mr-1.5" />
-                        {c?.name ?? 'Company'} · {m.isCompanyAdmin ? 'Admin' : `${m.permissions.length} rights`}
+                        {c?.name ?? 'Company'} ·{' '}
+                        {m.isCompanyAdmin
+                          ? 'Admin'
+                          : m.role
+                            ? `${m.role.name}${m.permissions.length ? ` +${m.permissions.length}` : ''}`
+                            : `${m.permissions.length} rights`}
                       </Badge>
                     );
                   })
@@ -119,17 +151,183 @@ export function TeamPage() {
           ))}
         </div>
       )}
-      <MemberDrawer user={editing} onClose={() => setEditing(null)} />
     </>
   );
 }
 
-type Access = Record<string, { enabled: boolean; isCompanyAdmin: boolean; permissions: string[] }>;
+function Roles({ onEdit }: { onEdit: (r: Role) => void }) {
+  const roles = useQuery({ queryKey: ['roles'], queryFn: api.roles.list });
+  if (roles.isPending) return <Skeleton className="h-64 w-full" />;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {(roles.data ?? []).map((r) => (
+        <button
+          key={r.id}
+          type="button"
+          onClick={() => onEdit(r)}
+          className="card text-left transition hover:shadow-pop"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-gold-50 text-gold-600">
+              <KeyRound className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{r.name}</p>
+              <p className="truncate text-xs text-ink-400">{r.description || 'No description'}</p>
+            </div>
+            <Badge>{r._count.memberships} assigned</Badge>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {r.permissions.length ? (
+              r.permissions.map((p) => (
+                <Badge key={p} tone="gold">
+                  {PERMISSION_LABELS[p] ?? p}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-xs text-ink-400">No rights yet</span>
+            )}
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RoleDrawer({ role, onClose }: { role: Role | 'new' | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const existing = role && role !== 'new' ? role : null;
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [perms, setPerms] = useState<string[]>([]);
+  useEffect(() => {
+    if (!role) return;
+    setName(existing?.name ?? '');
+    setDescription(existing?.description ?? '');
+    setPerms(existing?.permissions ?? []);
+  }, [role, existing]);
+  const done = (msg: string) => {
+    void qc.invalidateQueries({ queryKey: ['roles'] });
+    void qc.invalidateQueries({ queryKey: ['users'] });
+    toast.success(msg);
+    onClose();
+  };
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { name, description: description || null, permissions: perms };
+      return existing ? api.roles.update(existing.id, body) : api.roles.create(body);
+    },
+    onSuccess: (r) => done(existing ? `${r.name} updated for everyone who has it` : `Role ${r.name} created`),
+  });
+  const remove = useMutation({
+    mutationFn: () => api.roles.remove(existing!.id),
+    onSuccess: () => done(`Role ${existing?.name} deleted`),
+  });
+  const toggle = (k: string) => setPerms((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  return (
+    <Drawer
+      open={!!role}
+      onClose={onClose}
+      title={existing ? existing.name : 'New role'}
+      subtitle={
+        existing
+          ? `${existing._count.memberships} assignment${existing._count.memberships === 1 ? '' : 's'}. Changes apply to all of them.`
+          : 'A named set of rights you can give to team members in any brand.'
+      }
+      footer={
+        <div className="flex items-center gap-2">
+          {existing && (
+            <button
+              type="button"
+              className="btn-ghost text-red-600"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (remove.isIdle || remove.isError) remove.mutate();
+              }}
+            >
+              <Trash2 className="size-4" /> Delete
+            </button>
+          )}
+          <div className="ml-auto flex gap-2">
+            <button type="button" className="btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" form="role-form" className="btn-gold" disabled={save.isPending}>
+              {save.isPending ? <Spinner /> : existing ? 'Save role' : 'Create role'}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <form
+        id="role-form"
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label="Role name">
+          <input
+            className="input"
+            required
+            maxLength={60}
+            placeholder="e.g. Store manager"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field label="Description">
+          <input
+            className="input"
+            maxLength={200}
+            placeholder="What this person does"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+        <div className="space-y-3">
+          {PERMISSION_GROUPS.map((g) => (
+            <div key={g.title} className="rounded-xl bg-white p-4 ring-1 ring-ink-100">
+              <p className="mb-2 text-xs font-medium tracking-wide text-ink-500 uppercase">{g.title}</p>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {g.keys.map((k) => (
+                  <label
+                    key={k}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-ivory"
+                  >
+                    <input
+                      type="checkbox"
+                      className="accent-gold-500"
+                      checked={perms.includes(k)}
+                      onChange={() => toggle(k)}
+                    />
+                    {PERMISSION_LABELS[k] ?? k}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        {existing && existing._count.memberships > 0 && (
+          <p className="text-xs text-ink-500">Deleting it leaves those members with only their extra rights.</p>
+        )}
+        <ErrorText error={save.error ?? remove.error} />
+      </form>
+    </Drawer>
+  );
+}
+
+type Access = Record<
+  string,
+  { enabled: boolean; isCompanyAdmin: boolean; roleId: string | null; permissions: string[] }
+>;
 
 function MemberDrawer({ user, onClose }: { user: StaffUser | 'new' | null; onClose: () => void }) {
   const qc = useQueryClient();
   const { companies, me } = useSession();
   const permissions = useQuery({ queryKey: ['permissions'], queryFn: api.users.permissions, enabled: !!user });
+  const roles = useQuery({ queryKey: ['roles'], queryFn: api.roles.list, enabled: !!user });
   const existing = user && user !== 'new' ? user : null;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -149,11 +347,17 @@ function MemberDrawer({ user, onClose }: { user: StaffUser | 'new' | null; onClo
     setIsActive(existing?.isActive ?? true);
     const next: Access = {};
     for (const m of existing?.memberships ?? [])
-      next[m.companyId] = { enabled: true, isCompanyAdmin: m.isCompanyAdmin, permissions: m.permissions };
+      next[m.companyId] = {
+        enabled: true,
+        isCompanyAdmin: m.isCompanyAdmin,
+        roleId: m.roleId,
+        permissions: m.permissions,
+      };
     setAccess(next);
   }, [user, existing]);
 
-  const row = (id: string) => access[id] ?? { enabled: false, isCompanyAdmin: false, permissions: [] };
+  const row = (id: string) => access[id] ?? { enabled: false, isCompanyAdmin: false, roleId: null, permissions: [] };
+  const roleOf = (id: string) => roles.data?.find((r) => r.id === row(id).roleId);
   const patch = (id: string, p: Partial<Access[string]>) => setAccess((a) => ({ ...a, [id]: { ...row(id), ...p } }));
   const togglePerm = (id: string, perm: string) => {
     const cur = row(id).permissions;
@@ -175,7 +379,16 @@ function MemberDrawer({ user, onClose }: { user: StaffUser | 'new' | null; onClo
         saved.id,
         Object.entries(access)
           .filter(([, a]) => a.enabled)
-          .map(([companyId, a]) => ({ companyId, isCompanyAdmin: a.isCompanyAdmin, permissions: a.permissions })),
+          .map(([companyId, a]) => {
+            // Extras only: rights the role already gives are not stored twice.
+            const fromRole = roles.data?.find((r) => r.id === a.roleId)?.permissions ?? [];
+            return {
+              companyId,
+              isCompanyAdmin: a.isCompanyAdmin,
+              roleId: a.roleId,
+              permissions: a.permissions.filter((p) => !fromRole.includes(p)),
+            };
+          }),
       );
     },
     onSuccess: (u) => {
@@ -304,8 +517,24 @@ function MemberDrawer({ user, onClose }: { user: StaffUser | 'new' | null; onClo
                     </label>
                     {r.enabled && (
                       <div className="mt-3 space-y-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label className="flex cursor-pointer items-center gap-2 rounded-full bg-gold-50 px-3 py-1.5 text-xs font-medium text-gold-700">
+                        <div className="flex flex-wrap items-end gap-3">
+                          {!r.isCompanyAdmin && (
+                            <Field label="Role" className="min-w-48 flex-1">
+                              <select
+                                className="input"
+                                value={r.roleId ?? ''}
+                                onChange={(e) => patch(c.id, { roleId: e.target.value || null })}
+                              >
+                                <option value="">No role (pick rights below)</option>
+                                {(roles.data ?? []).map((role) => (
+                                  <option key={role.id} value={role.id}>
+                                    {role.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
+                          )}
+                          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-full bg-gold-50 px-3 text-xs font-medium text-gold-700">
                             <input
                               type="checkbox"
                               className="accent-gold-500"
@@ -314,34 +543,37 @@ function MemberDrawer({ user, onClose }: { user: StaffUser | 'new' | null; onClo
                             />
                             <ShieldCheck className="size-3.5" /> Brand admin (all rights)
                           </label>
-                          {!r.isCompanyAdmin &&
-                            ROLE_PRESETS.map((p) => (
-                              <button
-                                key={p.label}
-                                type="button"
-                                className="rounded-full px-3 py-1.5 text-xs font-medium text-ink-500 ring-1 ring-ink-200 hover:ring-ink-400"
-                                onClick={() => patch(c.id, { permissions: p.permissions })}
-                              >
-                                {p.label} preset
-                              </button>
-                            ))}
                         </div>
                         {!r.isCompanyAdmin && (
-                          <div className="grid gap-1.5 sm:grid-cols-2">
-                            {(permissions.data ?? []).map((perm) => (
-                              <label
-                                key={perm}
-                                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-ivory"
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="accent-gold-500"
-                                  checked={r.permissions.includes(perm)}
-                                  onChange={() => togglePerm(c.id, perm)}
-                                />
-                                {PERMISSION_LABELS[perm] ?? perm}
-                              </label>
-                            ))}
+                          <div>
+                            <p className="mb-1 text-xs text-ink-500">
+                              {roleOf(c.id)
+                                ? `Ticked and greyed out: from the ${roleOf(c.id)?.name} role. Tick more to add extras.`
+                                : 'Rights in this brand'}
+                            </p>
+                            <div className="grid gap-1.5 sm:grid-cols-2">
+                              {(permissions.data ?? []).map((perm) => {
+                                const fromRole = roleOf(c.id)?.permissions.includes(perm) ?? false;
+                                return (
+                                  <label
+                                    key={perm}
+                                    className={cx(
+                                      'flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm',
+                                      fromRole ? 'text-ink-400' : 'cursor-pointer hover:bg-ivory',
+                                    )}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      className="accent-gold-500"
+                                      checked={fromRole || r.permissions.includes(perm)}
+                                      disabled={fromRole}
+                                      onChange={() => togglePerm(c.id, perm)}
+                                    />
+                                    {PERMISSION_LABELS[perm] ?? perm}
+                                  </label>
+                                );
+                              })}
+                            </div>
                           </div>
                         )}
                       </div>

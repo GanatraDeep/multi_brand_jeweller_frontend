@@ -1,13 +1,14 @@
-import { formatInr, type PaymentInput, type PaymentMethod } from '@jeweller/api';
+import { formatInr, type PaymentInput, type PaymentMethod, type PurchaseLinesPreview } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PackagePlus, Plus, Printer, Search, Truck } from 'lucide-react';
+import { FileSpreadsheet, PackagePlus, Plus, Printer, Search, Truck, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
+import { RowIssues, SheetDrop, TemplateButton } from '../components/SheetImport';
 import { Badge, Card, Drawer, EmptyState, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
-import { ALL, api } from '../lib/api';
+import { api } from '../lib/api';
 import { formatDate, PAYMENT_METHODS, paymentTone, titleCase } from '../lib/format';
 import { useSession } from '../lib/session';
 
@@ -28,7 +29,7 @@ export function PurchasesPage() {
     <>
       <PageHeader
         title="Purchases"
-        subtitle="Stock coming in from suppliers. Every purchase adds pieces to the shared inventory."
+        subtitle="Stock coming in from suppliers. Purchases are central by default and fill the shared stock every brand sells from."
         actions={
           <button type="button" className="btn-gold" onClick={() => setCreating(true)}>
             <Plus className="size-4" /> New purchase
@@ -40,7 +41,7 @@ export function PurchasesPage() {
           <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">Purchased</p>
           <p className="mt-2 font-display text-2xl tabular-nums sm:text-3xl">{formatInr(totalSpent)}</p>
           <p className="mt-1 text-xs text-ink-400">
-            {purchases.data?.total ?? 0} bills{scopedCompany ? ` · ${scopedCompany.name}` : ' · all brands'}
+            {purchases.data?.total ?? 0} bills{scopedCompany ? ` · ${scopedCompany.name} and central` : ' · all brands'}
           </p>
         </Card>
         <Card>
@@ -93,7 +94,7 @@ export function PurchasesPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{p.supplier?.name ?? 'No supplier'}</p>
                       <p className="truncate text-xs text-ink-500">
-                        {p.number} · {formatDate(p.purchaseDate)}
+                        {p.number} · {p.company?.name ?? 'Central'} · {formatDate(p.purchaseDate)}
                       </p>
                     </div>
                     <div className="text-right">
@@ -112,7 +113,7 @@ export function PurchasesPage() {
                   <tr>
                     <th>Bill</th>
                     <th>Supplier</th>
-                    {scope === ALL && <th>Company</th>}
+                    <th>Billed to</th>
                     <th>Date</th>
                     <th className="text-right">Items</th>
                     <th className="text-right">Total</th>
@@ -125,7 +126,9 @@ export function PurchasesPage() {
                     <tr key={p.id} className="clickable" onClick={() => setOpenId(p.id)}>
                       <td className="font-medium">{p.number}</td>
                       <td>{p.supplier?.name ?? <span className="text-ink-400">—</span>}</td>
-                      {scope === ALL && <td className="text-ink-500">{p.company.name}</td>}
+                      <td>
+                        <BilledTo company={p.company} />
+                      </td>
                       <td className="text-ink-500">{formatDate(p.purchaseDate)}</td>
                       <td className="text-right tabular-nums">{p._count?.items ?? '—'}</td>
                       <td className="text-right font-medium tabular-nums">{formatInr(p.total)}</td>
@@ -145,6 +148,10 @@ export function PurchasesPage() {
       <NewPurchaseDrawer open={creating} onClose={() => setCreating(false)} onCreated={(id) => setOpenId(id)} />
     </>
   );
+}
+
+function BilledTo({ company }: { company: { name: string } | null }) {
+  return company ? <span className="text-ink-600">{company.name}</span> : <Badge tone="gold">Central</Badge>;
 }
 
 function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -168,7 +175,9 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
       onClose={onClose}
       wide
       title={p ? `Purchase ${p.number}` : 'Purchase'}
-      subtitle={p && `${p.company.name} · ${formatDate(p.purchaseDate)} · by ${p.createdBy.name}`}
+      subtitle={
+        p && `${p.company?.name ?? 'Central purchase'} · ${formatDate(p.purchaseDate)} · by ${p.createdBy.name}`
+      }
       footer={
         p && (
           <div className="flex justify-end">
@@ -270,7 +279,7 @@ function NewPurchaseDrawer({
   onCreated: (id: string) => void;
 }) {
   const qc = useQueryClient();
-  const { companies, scopedCompany } = useSession();
+  const { companies } = useSession();
   const products = useQuery({
     queryKey: ['products', 'all-for-lines'],
     queryFn: () => api.products.list({ pageSize: 200 }),
@@ -284,12 +293,12 @@ function NewPurchaseDrawer({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [notes, setNotes] = useState('');
   const index = useMemo(() => skuIndex(products.data?.items), [products.data]);
-  const effectiveCompany = scopedCompany?.id ?? companyId;
+  const [importing, setImporting] = useState(false);
 
   const create = useMutation({
     mutationFn: () =>
       api.purchases.create({
-        companyId: effectiveCompany,
+        companyId: companyId || undefined,
         supplierName: supplierName || undefined,
         purchaseDate: new Date(purchaseDate).toISOString(),
         items: lines.map((l) => ({ sku: l.sku, quantity: Number(l.quantity), unitCost: Number(l.price) })),
@@ -326,12 +335,7 @@ function NewPurchaseDrawer({
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button
-            type="submit"
-            form="new-purchase"
-            className="btn-gold"
-            disabled={create.isPending || !effectiveCompany}
-          >
+          <button type="submit" form="new-purchase" className="btn-gold" disabled={create.isPending}>
             {create.isPending ? <Spinner /> : <PackagePlus className="size-4" />} Save purchase
           </button>
         </div>
@@ -339,18 +343,19 @@ function NewPurchaseDrawer({
     >
       <form id="new-purchase" onSubmit={submit} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-3">
-          {!scopedCompany && (
-            <Field label="Billed to company">
-              <select className="input" required value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-                <option value="">Select company…</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
+          <Field
+            label="Billed to"
+            hint={companyId ? "Recorded in this company's books" : 'Shared stock for every brand'}
+          >
+            <select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+              <option value="">Central (all brands)</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="Supplier">
             <input
               className="input"
@@ -369,7 +374,20 @@ function NewPurchaseDrawer({
           </Field>
         </div>
         <div>
-          <p className="label">Items received</p>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="label mb-0">Items received</p>
+            <button type="button" className="btn-ghost h-8 px-2 text-xs" onClick={() => setImporting((v) => !v)}>
+              <FileSpreadsheet className="size-4" /> {importing ? 'Close import' : 'Import from Excel'}
+            </button>
+          </div>
+          {importing && (
+            <LinesImport
+              onAdd={(added) => {
+                setLines((cur) => [...cur.filter((l) => l.sku.trim()), ...added]);
+                setImporting(false);
+              }}
+            />
+          )}
           <LineItems lines={lines} onChange={setLines} index={index} priceLabel="Cost / pc" priceRequired />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -403,5 +421,107 @@ function NewPurchaseDrawer({
         <ErrorText error={create.error} />
       </form>
     </Drawer>
+  );
+}
+
+/** Reads SKU, quantity and unit cost from a sheet and hands the checked lines to the purchase form. */
+function LinesImport({ onAdd }: { onAdd: (lines: Line[]) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<PurchaseLinesPreview | null>(null);
+  const check = useMutation({
+    mutationFn: (f: File) => api.imports.previewPurchaseLines(f, f.name),
+    onSuccess: setPreview,
+  });
+  const valid = preview?.lines.filter((l) => !l.errors.length) ?? [];
+  const add = () => {
+    onAdd(
+      valid.map((l) => ({
+        ...emptyLine(),
+        sku: l.sku!,
+        quantity: String(l.quantity),
+        price: String(l.unitCost ?? ''),
+      })),
+    );
+    toast.success(`${valid.length} lines added from ${file?.name}`);
+  };
+  return (
+    <div className="mb-3 rounded-2xl bg-white p-4 ring-1 ring-gold-100">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 text-sm text-ink-600">
+          Columns: SKU, Quantity, Unit cost (optional, defaults to the product's cost).
+        </p>
+        <TemplateButton
+          fetch={api.imports.purchaseTemplate}
+          filename="ratnakosh-purchase-lines-template.xlsx"
+          label="Template"
+        />
+      </div>
+      <div className="mt-3">
+        <SheetDrop
+          compact
+          file={file}
+          busy={check.isPending}
+          onFile={(f) => {
+            setFile(f);
+            setPreview(null);
+            check.mutate(f);
+          }}
+        />
+      </div>
+      <ErrorText error={check.error} />
+      {preview && (
+        <div className="mt-3">
+          {preview.columnsMissing.length > 0 && (
+            <p className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+              Missing column: {preview.columnsMissing.join(', ')}
+            </p>
+          )}
+          <div className="table-wrap max-h-64 overflow-y-auto rounded-xl ring-1 ring-ink-100">
+            <table className="table">
+              <thead className="sticky top-0 bg-white">
+                <tr>
+                  <th>Row</th>
+                  <th>Item</th>
+                  <th className="text-right">Qty</th>
+                  <th className="text-right">Cost</th>
+                  <th>Check</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.lines.map((l) => (
+                  <tr key={l.row} className={l.errors.length ? 'bg-red-50/40' : undefined}>
+                    <td className="text-ink-400 tabular-nums">{l.row}</td>
+                    <td>
+                      <p className="font-medium">{l.name ?? '—'}</p>
+                      <p className="font-mono text-xs text-ink-400">{l.sku}</p>
+                    </td>
+                    <td className="text-right tabular-nums">{l.quantity ?? '—'}</td>
+                    <td className="text-right tabular-nums">
+                      {l.unitCost !== undefined ? formatInr(l.unitCost) : '—'}
+                    </td>
+                    <td className="max-w-56">
+                      <RowIssues errors={l.errors} warnings={l.warnings} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3 flex items-center justify-end gap-3">
+            {preview.total > valid.length && (
+              <span className="text-xs text-ink-500">
+                {preview.total - valid.length} rows with errors will be left out
+              </span>
+            )}
+            <button type="button" className="btn-secondary" onClick={() => setPreview(null)}>
+              <X className="size-4" /> Discard
+            </button>
+            <button type="button" className="btn-gold" disabled={!valid.length} onClick={add}>
+              Add {valid.length} line{valid.length === 1 ? '' : 's'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

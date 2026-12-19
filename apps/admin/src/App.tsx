@@ -5,6 +5,7 @@ import { Skeleton } from './components/ui';
 import { SessionProvider } from './lib/session';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CustomersPage } from './pages/CustomersPage';
+import { ImportProductsPage } from './pages/ImportProductsPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LabelsPage } from './pages/LabelsPage';
 import { LoginPage } from './pages/LoginPage';
@@ -42,6 +43,7 @@ export function App() {
         <Route path="customers" element={<CustomersPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/new" element={<NewProductPage />} />
+        <Route path="products/import" element={<ImportProductsPage />} />
         <Route path="products/:id" element={<ProductDetailPage />} />
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="purchases" element={<PurchasesPage />} />

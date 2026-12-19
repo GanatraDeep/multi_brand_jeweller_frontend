@@ -172,7 +172,7 @@ export interface StockList extends Paged<StockRow> {
 }
 
 export interface PurchaseInput {
-  /** Needed when no single company is selected ("All brands"). */
+  /** The company whose books the bill belongs in. Omit for a central purchase (shared stock). */
   companyId?: string;
   supplierId?: string;
   supplierName?: string;
@@ -185,8 +185,9 @@ export interface PurchaseInput {
 
 export interface Purchase {
   id: string;
-  companyId: string;
-  company: { id: string; name: string };
+  /** Null for a central purchase. */
+  companyId: string | null;
+  company: { id: string; name: string } | null;
   number: string;
   purchaseDate: string;
   total: Decimal;
@@ -282,7 +283,81 @@ export interface StaffUser {
   phone: string | null;
   isSuperAdmin: boolean;
   isActive: boolean;
-  memberships: { companyId: string; isCompanyAdmin: boolean; permissions: string[] }[];
+  memberships: {
+    companyId: string;
+    isCompanyAdmin: boolean;
+    roleId: string | null;
+    /** Extra permissions on top of the role's. */
+    permissions: string[];
+    role: { id: string; name: string } | null;
+  }[];
+}
+
+export interface MembershipInput {
+  companyId: string;
+  isCompanyAdmin: boolean;
+  roleId?: string | null;
+  permissions: string[];
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description: string | null;
+  permissions: string[];
+  _count: { memberships: number };
+}
+
+export interface RoleInput {
+  name: string;
+  description?: string | null;
+  permissions: string[];
+}
+
+export interface ProductImportRow {
+  row: number;
+  name?: string;
+  category?: string;
+  status: string;
+  costPrice: number;
+  variants: string[];
+  images: string[];
+  prices: { storefront: string; price: number; discountPercent: number }[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface ProductImportPreview {
+  columnsMissing: string[];
+  unknownPriceColumns: string[];
+  storefrontColumns: string[];
+  total: number;
+  valid: number;
+  rows: ProductImportRow[];
+}
+
+export interface ProductImportResult {
+  created: { row: number; id: string; sku: string; name: string; warnings: string[] }[];
+  failed: { row: number; name?: string; error: string }[];
+  skipped: number;
+  columnsMissing: string[];
+}
+
+export interface PurchaseLinePreview {
+  row: number;
+  sku?: string;
+  name?: string;
+  quantity?: number;
+  unitCost?: number;
+  errors: string[];
+  warnings: string[];
+}
+
+export interface PurchaseLinesPreview {
+  columnsMissing: string[];
+  total: number;
+  valid: number;
+  lines: PurchaseLinePreview[];
 }
 
 // ── Public storefront API ──
@@ -404,5 +479,14 @@ export interface CustomerDetail {
   gstin: string | null;
   address: string | null;
   company: { id: string; name: string };
-  sales: { id: string; number: string; saleDate: string; status: SaleStatus; total: Decimal; amountPaid: Decimal; paymentStatus: PaymentStatus; storefront: { name: string } | null }[];
+  sales: {
+    id: string;
+    number: string;
+    saleDate: string;
+    status: SaleStatus;
+    total: Decimal;
+    amountPaid: Decimal;
+    paymentStatus: PaymentStatus;
+    storefront: { name: string } | null;
+  }[];
 }

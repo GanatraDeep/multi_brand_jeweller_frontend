@@ -1,6 +1,6 @@
 import { formatInr } from '@jeweller/api';
 import { useQuery } from '@tanstack/react-query';
-import { Gem, Plus, ScanBarcode, Search } from 'lucide-react';
+import { FileSpreadsheet, Gem, Plus, ScanBarcode, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Badge, BrandDot, Card, cx, EmptyState, PageHeader, Segmented, Skeleton, Thumb } from '../components/ui';
@@ -31,6 +31,9 @@ export function ProductsPage() {
           <div className="flex gap-2">
             <Link to="/labels" className="btn-secondary">
               <ScanBarcode className="size-4" /> Labels
+            </Link>
+            <Link to="/products/import" className="btn-secondary">
+              <FileSpreadsheet className="size-4" /> Import Excel
             </Link>
             <Link to="/products/new" className="btn-gold">
               <Plus className="size-4" /> New product

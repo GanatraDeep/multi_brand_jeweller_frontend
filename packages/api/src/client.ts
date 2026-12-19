@@ -16,6 +16,12 @@ import type {
   SaleInput,
   SaleStatus,
   StaffUser,
+  MembershipInput,
+  Role,
+  RoleInput,
+  ProductImportPreview,
+  ProductImportResult,
+  PurchaseLinesPreview,
   StockList,
   StoredImage,
   CustomerList,
@@ -77,11 +83,15 @@ function errorMessage(body: unknown, fallback: string): string {
 export function createApiClient(opts: ClientOptions) {
   const doFetch = opts.fetch ?? fetch;
 
-  async function request<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
+  /**
+   * `company` overrides the selected company for one call: a company id, or null to send none
+   * (central purchases, which belong to no single brand).
+   */
+  async function send(method: string, path: string, body?: unknown, query?: Query, company?: string | null) {
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     const token = opts.getToken?.();
     if (token) headers.Authorization = `Bearer ${token}`;
-    const companyId = opts.getCompanyId?.();
+    const companyId = company === undefined ? opts.getCompanyId?.() : company;
     if (companyId) headers['X-Company-Id'] = companyId;
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     // FormData sets its own multipart Content-Type with the boundary.
@@ -93,14 +103,45 @@ export function createApiClient(opts: ClientOptions) {
       headers,
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
-    const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
-    if (!res.ok) throw new ApiError(res.status, errorMessage(data, res.statusText), data);
-    return data as T;
+    if (!res.ok) {
+      const text = await res.text();
+      let data: unknown;
+      try {
+        data = text ? JSON.parse(text) : undefined;
+      } catch {
+        data = text;
+      }
+      throw new ApiError(res.status, errorMessage(data, res.statusText), data);
+    }
+    return res;
   }
+
+  async function request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    query?: Query,
+    company?: string | null,
+  ): Promise<T> {
+    const res = await send(method, path, body, query, company);
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  }
+
+  /** Downloads a file (e.g. an Excel template) as a Blob. */
+  async function download(path: string): Promise<Blob> {
+    return (await send('GET', path)).blob();
+  }
+
+  const fileForm = (file: Blob, filename: string) => {
+    const form = new FormData();
+    form.append('file', file, filename);
+    return form;
+  };
 
   return {
     request,
+    download,
     auth: {
       login: (email: string, password: string) =>
         request<{ accessToken: string }>('POST', '/auth/login', { email, password }),
@@ -123,8 +164,33 @@ export function createApiClient(opts: ClientOptions) {
         id: string,
         body: Partial<{ name: string; phone: string; password: string; isActive: boolean; isSuperAdmin: boolean }>,
       ) => request<StaffUser>('PATCH', `/admin/users/${id}`, body),
-      setMemberships: (id: string, body: StaffUser['memberships']) =>
+      setMemberships: (id: string, body: MembershipInput[]) =>
         request<StaffUser>('PUT', `/admin/users/${id}/memberships`, body),
+    },
+    roles: {
+      list: () => request<Role[]>('GET', '/admin/roles'),
+      create: (body: RoleInput) => request<Role>('POST', '/admin/roles', body),
+      update: (id: string, body: Partial<RoleInput>) => request<Role>('PATCH', `/admin/roles/${id}`, body),
+      remove: (id: string) => request<void>('DELETE', `/admin/roles/${id}`),
+    },
+    imports: {
+      productTemplate: () => download('/admin/import/products/template'),
+      previewProducts: (file: Blob, filename: string) =>
+        request<ProductImportPreview>('POST', '/admin/import/products/preview', fileForm(file, filename)),
+      importProducts: (file: Blob, filename: string, downloadImages: boolean) =>
+        request<ProductImportResult>('POST', '/admin/import/products', fileForm(file, filename), {
+          downloadImages,
+        }),
+      purchaseTemplate: () => download('/admin/import/purchase-lines/template'),
+      /** Nothing is saved: the checked lines fill the purchase form. */
+      previewPurchaseLines: (file: Blob, filename: string) =>
+        request<PurchaseLinesPreview>(
+          'POST',
+          '/admin/import/purchase-lines/preview',
+          fileForm(file, filename),
+          undefined,
+          null,
+        ),
     },
     storefronts: {
       list: () => request<Storefront[]>('GET', '/admin/storefronts'),
@@ -188,9 +254,12 @@ export function createApiClient(opts: ClientOptions) {
       list: (q: { search?: string; page?: number; pageSize?: number } = {}) =>
         request<Paged<Purchase>>('GET', '/admin/purchases', undefined, q),
       get: (id: string) => request<PurchaseDetail>('GET', `/admin/purchases/${id}`),
-      recordPayment: (id: string, companyId: string, body: PaymentInput) =>
-        request<PurchaseDetail>('POST', `/admin/purchases/${id}/payments`, { ...body, companyId }),
-      create: (body: PurchaseInput) => request<PurchaseDetail>('POST', '/admin/purchases', body),
+      /** `companyId` null pays a central bill. */
+      recordPayment: (id: string, companyId: string | null, body: PaymentInput) =>
+        request<PurchaseDetail>('POST', `/admin/purchases/${id}/payments`, body, undefined, companyId),
+      /** No companyId = central purchase, whatever brand is selected. */
+      create: (body: PurchaseInput) =>
+        request<PurchaseDetail>('POST', '/admin/purchases', body, undefined, body.companyId ?? null),
     },
     sales: {
       list: (

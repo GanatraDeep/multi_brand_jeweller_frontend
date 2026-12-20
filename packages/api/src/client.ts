@@ -1,4 +1,8 @@
 import type {
+  MailAccount,
+  MailAccountInput,
+  MailOverview,
+  ProfileInput,
   AttendanceEntry,
   AttendanceRegister,
   CompanyBillingInput,
@@ -182,6 +186,29 @@ export function createApiClient(opts: ClientOptions) {
       /** Keys left out are kept; null clears one. */
       setPreferences: (body: { [K in keyof Preferences]?: Preferences[K] | null }) =>
         request<Preferences>('PUT', '/auth/me/preferences', body),
+      /** Whether the login page can offer password reset and email sign-in codes. */
+      options: () => request<{ passwordReset: boolean; loginCode: boolean }>('GET', '/auth/options'),
+      forgotPassword: (email: string) => request<{ sent: true }>('POST', '/auth/forgot-password', { email }),
+      resetPassword: (email: string, code: string, password: string) =>
+        request<{ accessToken: string }>('POST', '/auth/reset-password', { email, code, password }),
+      sendLoginCode: (email: string) => request<{ sent: true }>('POST', '/auth/login-code', { email }),
+      loginWithCode: (email: string, code: string) =>
+        request<{ accessToken: string }>('POST', '/auth/login-code/verify', { email, code }),
+      updateProfile: (body: ProfileInput) =>
+        request<Pick<Me, 'id' | 'name' | 'email' | 'phone' | 'avatarUrl'>>('PATCH', '/auth/me', body),
+      changePassword: (currentPassword: string, newPassword: string) =>
+        request<void>('PUT', '/auth/me/password', { currentPassword, newPassword }),
+    },
+    mail: {
+      overview: () => request<MailOverview>('GET', '/admin/mail'),
+      createAccount: (body: MailAccountInput) => request<MailAccount>('POST', '/admin/mail/accounts', body),
+      updateAccount: (id: string, body: Partial<MailAccountInput>) =>
+        request<MailAccount>('PATCH', `/admin/mail/accounts/${id}`, body),
+      removeAccount: (id: string) => request<void>('DELETE', `/admin/mail/accounts/${id}`),
+      test: (id: string, to: string) =>
+        request<{ ok: boolean; error?: string }>('POST', `/admin/mail/accounts/${id}/test`, { to }),
+      setRoutes: (body: { routes: MailOverview['routes']; orderUpdates?: MailOverview['orderUpdates'] }) =>
+        request<MailOverview>('PUT', '/admin/mail/routes', body),
     },
     companies: {
       list: () => request<Company[]>('GET', '/admin/companies'),
@@ -205,6 +232,9 @@ export function createApiClient(opts: ClientOptions) {
       update: (id: string, companyId: string, body: { onHold?: boolean; notes?: string | null }) =>
         request<InvoiceDetail>('PATCH', `/admin/invoices/${id}`, { ...body, companyId }),
       xlsx: (id: string) => download(`/admin/invoices/${id}/xlsx`),
+      /** Emails the invoice with its Excel copy; `to` defaults to the customer's email. */
+      email: (id: string, companyId: string, body: { to?: string; message?: string } = {}) =>
+        request<{ sent: true; to: string }>('POST', `/admin/invoices/${id}/email`, { ...body, companyId }),
     },
     invoiceTemplates: {
       list: () => request<InvoiceTemplate[]>('GET', '/admin/invoice-templates'),

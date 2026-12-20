@@ -22,6 +22,8 @@ export interface Me {
   email: string;
   name: string;
   isSuperAdmin: boolean;
+  phone?: string | null;
+  avatarUrl?: string | null;
   memberships: { companyId: string; isCompanyAdmin: boolean; permissions: string[] }[];
   companies: { id: string; name: string; slug: string }[];
   preferences: Preferences;
@@ -940,3 +942,60 @@ export type ReportRange = {
   from?: string;
   to?: string;
 };
+
+export type MailProvider = 'GMAIL' | 'HOSTINGER' | 'OTHER';
+export type MailPurpose = 'PASSWORD_RESET' | 'LOGIN_CODE' | 'ORDER_UPDATES' | 'INVOICES';
+
+export interface MailAccount {
+  id: string;
+  name: string;
+  provider: MailProvider;
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  hasPassword: boolean;
+  fromName: string;
+  fromEmail: string;
+  replyTo: string | null;
+  isDefault: boolean;
+  isEnabled: boolean;
+  lastTestAt: string | null;
+  lastTestOk: boolean | null;
+  lastError: string | null;
+  purposes: MailPurpose[];
+}
+
+export interface MailAccountInput {
+  name: string;
+  provider: MailProvider;
+  host?: string;
+  port?: number;
+  secure?: boolean;
+  username: string;
+  /** Required when adding; leave out when editing to keep the saved one. */
+  password?: string;
+  fromName: string;
+  fromEmail: string;
+  replyTo?: string | null;
+  isDefault?: boolean;
+  isEnabled?: boolean;
+}
+
+export type OrderEmailStage = 'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+
+export interface MailOverview {
+  accounts: MailAccount[];
+  /** accountId null = the default mailbox. */
+  routes: { purpose: MailPurpose; accountId: string | null }[];
+  orderUpdates: { enabled: boolean; stages: OrderEmailStage[] };
+  presets: Record<'GMAIL' | 'HOSTINGER', { host: string; port: number; secure: boolean }>;
+}
+
+export interface ProfileInput {
+  name?: string;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  email?: string;
+  currentPassword?: string;
+}

@@ -45,3 +45,12 @@ export function compactInr(n: number): string {
   if (n >= 1e3) return `₹${(n / 1e3).toFixed(1)}K`;
   return `₹${Math.round(n)}`;
 }
+
+/** Initials for a profile without a photo. */
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');

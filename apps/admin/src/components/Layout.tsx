@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { initials } from '../lib/format';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useQuery } from '@tanstack/react-query';
 import { ALL, api } from '../lib/api';
@@ -188,10 +189,24 @@ function Sidebar({ onNavigate, onCustomize }: { onNavigate?: () => void; onCusto
         >
           <PanelLeft className="size-4" /> Customise sidebar
         </button>
-        <div className="rounded-xl bg-white/5 p-3">
-          <p className="truncate text-sm font-medium text-white">{me.name}</p>
-          <p className="truncate text-xs text-ink-400">{me.isSuperAdmin ? 'Super admin' : me.email}</p>
-        </div>
+        <NavLink
+          to="/profile"
+          onClick={onNavigate}
+          className="flex items-center gap-3 rounded-xl bg-white/5 p-3 transition hover:bg-white/10"
+          title="My profile"
+        >
+          {me.avatarUrl ? (
+            <img src={me.avatarUrl} alt="" className="size-9 shrink-0 rounded-full object-cover ring-1 ring-white/20" />
+          ) : (
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-500/20 text-xs font-semibold text-gold-200">
+              {initials(me.name)}
+            </span>
+          )}
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium text-white">{me.name}</span>
+            <span className="block truncate text-xs text-ink-400">{me.isSuperAdmin ? 'Super admin' : me.email}</span>
+          </span>
+        </NavLink>
         <Credits className="px-3" />
       </div>
     </div>

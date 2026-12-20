@@ -1,12 +1,12 @@
 import { formatInr, type InvoiceDetail } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, FileSpreadsheet, Mail, MessageCircle, PauseCircle, PlayCircle, Printer } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, FileSpreadsheet, Mail, MessageCircle, PauseCircle, PlayCircle, Printer, Send } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { DEFAULT_TEMPLATE_SETTINGS, InvoiceDocument, PAPER_WIDTH, pageCss } from '../components/InvoiceDocument';
 import { saveBlob } from '../components/SheetImport';
-import { Badge, ErrorText, PageHeader, Skeleton, Spinner } from '../components/ui';
+import { Badge, Drawer, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 import { INVOICE_STATUS } from './InvoicesPage';
 
@@ -34,6 +34,7 @@ export function InvoicePage() {
   const invoice = useQuery({ queryKey: ['invoice', id], queryFn: () => api.invoices.get(id!) });
   const templates = useQuery({ queryKey: ['invoice-templates'], queryFn: api.invoiceTemplates.list });
   const [templateId, setTemplateId] = useState('');
+  const [emailing, setEmailing] = useState(false);
   const inv = invoice.data;
   const picked = templates.data?.find((t) => t.id === templateId);
   const hold = useMutation({
@@ -88,12 +89,9 @@ export function InvoicePage() {
             >
               <MessageCircle className="size-4" /> WhatsApp
             </a>
-            <a
-              className="btn-secondary"
-              href={`mailto:${inv.billTo.email ?? ''}?subject=${encodeURIComponent(`Invoice ${inv.number}`)}&body=${encodeURIComponent(text)}`}
-            >
+            <button type="button" className="btn-secondary" onClick={() => setEmailing(true)}>
               <Mail className="size-4" /> Email
-            </a>
+            </button>
             <a
               className="btn-gold"
               href={`/print/invoice/${inv.id}${picked ? `?template=${picked.id}` : ''}`}
@@ -133,9 +131,15 @@ export function InvoicePage() {
         </div>
       </div>
       <p className="mt-3 text-xs text-ink-500">
-        WhatsApp and Email open a ready message on this device. Attach the PDF from Print or PDF, and the Excel copy if
-        the customer wants item details.
+        Email sends the invoice with its Excel copy from your invoices mailbox. WhatsApp opens a ready message on this
+        device; attach the PDF from Print or PDF.
       </p>
+      <EmailInvoiceDrawer
+        open={emailing}
+        onClose={() => setEmailing(false)}
+        invoice={inv}
+        mailto={`mailto:${inv.billTo.email ?? ''}?subject=${encodeURIComponent(`Invoice ${inv.number}`)}&body=${encodeURIComponent(text)}`}
+      />
     </>
   );
 }
@@ -172,5 +176,75 @@ export function InvoicePrintPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Sends the invoice from the server's invoices mailbox, with a fallback to the device's mail app. */
+function EmailInvoiceDrawer({
+  open,
+  onClose,
+  invoice,
+  mailto,
+}: {
+  open: boolean;
+  onClose: () => void;
+  invoice: InvoiceDetail;
+  mailto: string;
+}) {
+  const qc = useQueryClient();
+  const [to, setTo] = useState('');
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    if (open) {
+      setTo(invoice.billTo.email ?? '');
+      setMessage('');
+    }
+  }, [open, invoice]);
+  const send = useMutation({
+    mutationFn: () =>
+      api.invoices.email(invoice.id, invoice.companyId, { to: to.trim(), message: message.trim() || undefined }),
+    onSuccess: (r) => {
+      toast.success(`Invoice emailed to ${r.to}`);
+      void qc.invalidateQueries({ queryKey: ['sales'] });
+      onClose();
+    },
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    send.mutate();
+  };
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={`Email ${invoice.number}`}
+      subtitle="Sent from the mailbox chosen for invoices, with the Excel copy attached."
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <a className="text-sm text-ink-500 hover:text-ink-900" href={mailto}>
+            Open in my mail app instead
+          </a>
+          <button type="submit" form="email-invoice" className="btn-gold" disabled={send.isPending}>
+            {send.isPending ? <Spinner /> : <Send className="size-4" />} Send invoice
+          </button>
+        </div>
+      }
+    >
+      <form id="email-invoice" onSubmit={submit} className="space-y-4">
+        <Field label="To">
+          <input className="input" type="email" required value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+        <Field label="Message (optional)" hint="Leave empty for a short thank-you note with the totals">
+          <textarea
+            className="input"
+            rows={4}
+            maxLength={1000}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+        </Field>
+        <ErrorText error={send.error} />
+      </form>
+    </Drawer>
   );
 }

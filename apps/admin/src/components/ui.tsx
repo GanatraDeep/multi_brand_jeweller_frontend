@@ -1,7 +1,7 @@
 import { ApprovalPendingError } from '@jeweller/api';
 import { clsx } from 'clsx';
-import { Loader2, X } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import { Eye, EyeOff, Loader2, X } from 'lucide-react';
+import { type InputHTMLAttributes, type ReactNode, useEffect, useState } from 'react';
 
 export const cx = clsx;
 
@@ -290,5 +290,28 @@ export function Toggle({
         {note && <span className="mt-0.5 block text-xs text-gold-700">{note}</span>}
       </span>
     </label>
+  );
+}
+
+/** Password box with an eye button to show or hide what was typed. */
+export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? 'text' : 'password'} className={cx('input pr-11', className)} />
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          setShown((v) => !v);
+        }}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-ink-400 transition hover:text-ink-800"
+        aria-label={shown ? 'Hide password' : 'Show password'}
+        aria-pressed={shown}
+        title={shown ? 'Hide password' : 'Show password'}
+      >
+        {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
   );
 }

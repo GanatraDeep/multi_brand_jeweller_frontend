@@ -13,6 +13,7 @@ import {
   ErrorText,
   Field,
   PageHeader,
+  PasswordInput,
   Segmented,
   Skeleton,
   Spinner,
@@ -446,9 +447,7 @@ function MemberDrawer({ user, onClose }: { user: StaffUser | 'new' | null; onClo
             label={existing ? 'New password' : 'Password'}
             hint={existing ? 'Leave empty to keep the current one' : 'At least 8 characters'}
           >
-            <input
-              className="input"
-              type="password"
+            <PasswordInput
               minLength={8}
               required={!existing}
               autoComplete="new-password"

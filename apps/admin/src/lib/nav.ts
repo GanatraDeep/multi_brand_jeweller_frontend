@@ -9,6 +9,7 @@ import {
   FileText,
   Gem,
   LayoutDashboard,
+  Mail,
   type LucideIcon,
   ScanBarcode,
   ShieldCheck,
@@ -42,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'team', to: '/team', label: 'Team', icon: Users, superOnly: true },
   { key: 'approvals', to: '/approvals', label: 'Approvals', icon: ShieldCheck },
   { key: 'attendance', to: '/attendance', label: 'Attendance', icon: CalendarCheck },
+  { key: 'mail', to: '/settings/email', label: 'Email', icon: Mail, superOnly: true },
   { key: 'invoiceTemplates', to: '/invoice-templates', label: 'Invoice templates', icon: FileCog, superOnly: true },
 ];
 
@@ -68,6 +70,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     link('storefronts'),
     link('team'),
     link('invoiceTemplates'),
+    link('mail'),
     link('attendance'),
     link('approvals'),
   ],

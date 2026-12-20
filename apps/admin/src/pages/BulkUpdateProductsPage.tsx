@@ -19,7 +19,7 @@ export function BulkUpdateProductsPage() {
   const [downloadImages, setDownloadImages] = useState(true);
   const [filter, setFilter] = useState<Filter>('changes');
   const categories = useQuery({ queryKey: ['categories'], queryFn: api.categories.list });
-  const { job, finished, start, clear } = useImportJob('update', (j) => `${j.createdCount} products updated`);
+  const { job, finished, start, clear, busy } = useImportJob('update', (j) => `${j.createdCount} products updated`);
 
   const exportSheet = async () => {
     setExporting(true);
@@ -45,6 +45,10 @@ export function BulkUpdateProductsPage() {
     onSuccess: start,
   });
   const onFile = (f: File) => {
+    if (busy) {
+      toast.error('Please wait: the last update is still running.');
+      return;
+    }
     setFile(f);
     setPreview(null);
     clear();

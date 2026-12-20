@@ -12,14 +12,20 @@ import { Spinner } from './ui';
 export function useImportJob(kind: ImportJob['kind'], done: (job: ImportJob) => string) {
   const qc = useQueryClient();
   const [jobId, setJobId] = useState<string | null>(null);
-  const recent = useQuery({ queryKey: ['import-jobs'], queryFn: api.imports.importJobs, staleTime: 0 });
+  const recent = useQuery({
+    queryKey: ['import-jobs'],
+    queryFn: api.imports.importJobs,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
   const resumed = useRef(false);
   useEffect(() => {
-    if (resumed.current || !recent.data) return;
+    // Wait for a fresh answer: the cached list from an earlier visit may predate the running import.
+    if (resumed.current || !recent.data || !recent.isFetchedAfterMount) return;
     resumed.current = true;
     const running = recent.data.find((j) => j.status === 'running' && j.kind === kind);
     if (running) setJobId(running.id);
-  }, [recent.data, kind]);
+  }, [recent.data, recent.isFetchedAfterMount, kind]);
 
   const job = useQuery({
     queryKey: ['import-job', jobId],
@@ -44,7 +50,15 @@ export function useImportJob(kind: ImportJob['kind'], done: (job: ImportJob) => 
     qc.setQueryData(['import-job', j.id], j);
     setJobId(j.id);
   };
-  return { job: jobId ? job.data : undefined, finished, start, clear: () => setJobId(null) };
+  const current = jobId ? job.data : undefined;
+  return {
+    job: current,
+    finished,
+    start,
+    clear: () => setJobId(null),
+    /** True while one is running, or while we are still asking the server whether one is. */
+    busy: current?.status === 'running' || !recent.isFetchedAfterMount,
+  };
 }
 
 export function ImportProgress({

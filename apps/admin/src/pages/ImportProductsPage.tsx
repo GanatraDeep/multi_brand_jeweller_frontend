@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, CopyCheck, FileUp, ImageDown, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { ImportProgress, useImportJob } from '../components/ImportJob';
 import { RowIssues, SheetDrop, TemplateButton } from '../components/SheetImport';
 import { Badge, Card, cx, ErrorText, PageHeader, Segmented, Spinner } from '../components/ui';
@@ -16,7 +17,7 @@ export function ImportProductsPage() {
   const [downloadImages, setDownloadImages] = useState(true);
   const [skipExisting, setSkipExisting] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
-  const { job, finished, start, clear } = useImportJob('create', (j) => `${j.createdCount} products imported`);
+  const { job, finished, start, clear, busy } = useImportJob('create', (j) => `${j.createdCount} products imported`);
 
   const check = useMutation({
     mutationFn: (f: File) => api.imports.previewProducts(f, f.name),
@@ -32,6 +33,10 @@ export function ImportProductsPage() {
   });
 
   const onFile = (f: File) => {
+    if (busy) {
+      toast.error('Please wait: the last import is still running.');
+      return;
+    }
     setFile(f);
     setPreview(null);
     clear();

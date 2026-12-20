@@ -1,0 +1,138 @@
+/** Website design and pages of a brand, edited in the admin Storefront studio and rendered by the storefront. */
+
+export const HEADING_FONTS = [
+  'Fraunces',
+  'Playfair Display',
+  'Cormorant Garamond',
+  'Marcellus',
+  'Cinzel',
+  'Jost',
+] as const;
+export const BODY_FONTS = ['Inter', 'Jost', 'DM Sans', 'Poppins', 'Lato'] as const;
+
+export interface StoreLink {
+  label: string;
+  url: string;
+  newTab?: boolean;
+}
+export interface StoreMenuItem extends StoreLink {
+  children?: StoreLink[];
+}
+export type StoreSortKey = 'newest' | 'price_asc' | 'price_desc' | 'name_asc';
+
+export interface StoreDesign {
+  colors: { primary: string; accent: string; background: string; text: string };
+  fonts: { heading: (typeof HEADING_FONTS)[number]; body: (typeof BODY_FONTS)[number] };
+  logoUrl?: string;
+  faviconUrl?: string;
+  tagline?: string;
+  corners: 'sharp' | 'soft' | 'round';
+  buttons: 'solid' | 'outline' | 'pill';
+  productCard: { imageRatio: '1/1' | '4/5' | '3/4'; showSecondImageOnHover: boolean; showCategory: boolean };
+  announcement: { enabled: boolean; messages: string[]; background?: string; link?: string };
+  header: { menu: StoreMenuItem[]; sticky: boolean; showSearch: boolean; logoAlign: 'left' | 'center' };
+  footer: {
+    about?: string;
+    columns: { title: string; links: StoreLink[] }[];
+    copyright?: string;
+    showPaymentIcons: boolean;
+  };
+  social: { instagram?: string; facebook?: string; youtube?: string; pinterest?: string; whatsapp?: string };
+  contact: { phone?: string; email?: string; address?: string; hours?: string };
+  filters: {
+    showCategory: boolean;
+    showPrice: boolean;
+    showInStock: boolean;
+    attributes: string[];
+    priceRanges: { label: string; min?: number; max?: number }[];
+    sorts: StoreSortKey[];
+    defaultSort: StoreSortKey;
+    pageSize: number;
+  };
+  seo: { title?: string; description?: string; imageUrl?: string };
+  tracking: { googleTagId?: string; metaPixelId?: string };
+}
+
+interface SectionBase {
+  id: string;
+  enabled?: boolean;
+}
+interface ButtonFields {
+  buttonLabel?: string;
+  buttonUrl?: string;
+}
+export interface HeroSlide extends ButtonFields {
+  imageUrl?: string;
+  mobileImageUrl?: string;
+  eyebrow?: string;
+  heading?: string;
+  text?: string;
+  align?: 'left' | 'center' | 'right';
+  darken?: number;
+}
+
+export type StoreSection = SectionBase &
+  (
+    | { type: 'hero'; height?: 'small' | 'medium' | 'large'; autoplaySeconds?: number; slides: HeroSlide[] }
+    | ({
+        type: 'banner';
+        imageUrl?: string;
+        mobileImageUrl?: string;
+        heading?: string;
+        text?: string;
+        background?: string;
+        link?: string;
+      } & ButtonFields)
+    | { type: 'categories'; title?: string; slugs?: string[]; style?: 'tiles' | 'circles' }
+    | {
+        type: 'products';
+        title?: string;
+        source?: 'newest' | 'category' | 'skus' | 'price_low' | 'price_high';
+        category?: string;
+        skus?: string[];
+        limit?: number;
+        layout?: 'grid' | 'carousel';
+        viewAllUrl?: string;
+      }
+    | { type: 'features'; title?: string; items: { title: string; text?: string }[] }
+    | ({
+        type: 'imageText';
+        imageUrl?: string;
+        imageSide?: 'left' | 'right';
+        eyebrow?: string;
+        heading?: string;
+        body?: string;
+      } & ButtonFields)
+    | { type: 'text'; heading?: string; body?: string; align?: 'left' | 'center'; width?: 'narrow' | 'wide' }
+    | { type: 'gallery'; title?: string; columns?: number; images: { url: string; link?: string; caption?: string }[] }
+    | { type: 'testimonials'; title?: string; items: { quote: string; name: string; place?: string }[] }
+    | { type: 'faq'; title?: string; items: { q: string; a: string }[] }
+    | { type: 'contact'; title?: string; text?: string; showMap?: boolean; mapQuery?: string }
+  );
+export type StoreSectionType = StoreSection['type'];
+
+export interface StorePageSeo {
+  title?: string;
+  description?: string;
+  imageUrl?: string;
+}
+
+export interface StorePage {
+  id: string;
+  storefrontId: string;
+  slug: string;
+  title: string;
+  sections: StoreSection[];
+  seo: StorePageSeo;
+  isPublished: boolean;
+  updatedAt: string;
+}
+
+export type StorePageInput = Pick<StorePage, 'title' | 'slug' | 'sections' | 'seo' | 'isPublished'>;
+
+export interface PublicStorePage {
+  slug: string;
+  title: string;
+  seo: StorePageSeo;
+  sections: StoreSection[];
+}

@@ -1,12 +1,25 @@
-import type { StoreProduct } from '@jeweller/api';
+import type { StoreDesign, StoreProduct } from '@jeweller/api';
 import Link from 'next/link';
 import { Price } from './Price';
 
-export function ProductCard({ product, showMoq }: { product: StoreProduct; showMoq: boolean }) {
-  const [first, second] = product.images;
+export function ProductCard({
+  product,
+  showMoq,
+  design,
+}: {
+  product: StoreProduct;
+  showMoq: boolean;
+  design?: StoreDesign;
+}) {
+  const card = design?.productCard;
+  const [first, secondImage] = product.images;
+  const second = card?.showSecondImageOnHover === false ? undefined : secondImage;
   return (
     <Link href={`/products/${product.sku}`} className="group block">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-gradient-to-br from-stone-100 to-stone-200">
+      <div
+        className="relative overflow-hidden rounded-store bg-gradient-to-br from-stone-100 to-stone-200"
+        style={{ aspectRatio: card?.imageRatio ?? '4/5' }}
+      >
         {first && (
           <img
             src={first.url}
@@ -40,8 +53,10 @@ export function ProductCard({ product, showMoq }: { product: StoreProduct; showM
         )}
       </div>
       <div className="mt-3 px-0.5">
-        <p className="text-[11px] tracking-[0.14em] text-stone-400 uppercase">{product.category.name}</p>
-        <p className="mt-1 line-clamp-1 font-display text-base text-stone-900 sm:text-lg">{product.name}</p>
+        {card?.showCategory !== false && (
+          <p className="text-[11px] tracking-[0.14em] text-stone-400 uppercase">{product.category.name}</p>
+        )}
+        <p className="mt-1 line-clamp-1 font-display text-base sm:text-lg">{product.name}</p>
         <div className="mt-1">
           <Price product={product} />
         </div>

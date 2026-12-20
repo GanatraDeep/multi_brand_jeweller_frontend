@@ -1,3 +1,4 @@
+import type { PublicStorePage, StoreDesign, StorePage, StorePageInput } from './design';
 import type {
   MailAccount,
   MailAccountInput,
@@ -330,6 +331,15 @@ export function createApiClient(opts: ClientOptions) {
       create: (body: StorefrontInput) => request<Storefront>('POST', '/admin/storefronts', body),
       update: (id: string, body: Partial<StorefrontInput>) =>
         request<Storefront>('PATCH', `/admin/storefronts/${id}`, body),
+      design: (id: string) => request<StoreDesign>('GET', `/admin/storefronts/${id}/design`),
+      saveDesign: (id: string, body: StoreDesign) =>
+        request<StoreDesign>('PUT', `/admin/storefronts/${id}/design`, body),
+      pages: (id: string) => request<StorePage[]>('GET', `/admin/storefronts/${id}/pages`),
+      createPage: (id: string, body: StorePageInput) =>
+        request<StorePage>('POST', `/admin/storefronts/${id}/pages`, body),
+      updatePage: (id: string, pageId: string, body: Partial<StorePageInput>) =>
+        request<StorePage>('PATCH', `/admin/storefronts/${id}/pages/${pageId}`, body),
+      removePage: (id: string, pageId: string) => request<void>('DELETE', `/admin/storefronts/${id}/pages/${pageId}`),
     },
     categories: {
       list: () => request<Category[]>('GET', '/admin/categories'),
@@ -434,8 +444,23 @@ export function createApiClient(opts: ClientOptions) {
     store: {
       config: () => request<StoreConfig>('GET', '/store/config'),
       categories: () => request<StoreCategory[]>('GET', '/store/categories'),
-      products: (q: { category?: string; search?: string; sort?: StoreSort; page?: number; pageSize?: number } = {}) =>
-        request<Paged<StoreProduct>>('GET', '/store/products', undefined, q),
+      products: (
+        q: {
+          category?: string;
+          search?: string;
+          sort?: StoreSort;
+          page?: number;
+          pageSize?: number;
+          minPrice?: number;
+          maxPrice?: number;
+          /** "Colour:Gold|Silver;Size:7" */
+          attrs?: string;
+          inStock?: boolean;
+          /** Comma-separated SKUs. */
+          skus?: string;
+        } = {},
+      ) => request<Paged<StoreProduct>>('GET', '/store/products', undefined, q),
+      page: (slug: string) => request<PublicStorePage>('GET', `/store/pages/${encodeURIComponent(slug)}`),
       product: (sku: string) => request<StoreProduct>('GET', `/store/products/${encodeURIComponent(sku)}`),
     },
   };

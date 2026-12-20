@@ -22,6 +22,7 @@ import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { PurchasesPage } from './pages/PurchasesPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { StorefrontStudioPage } from './pages/StorefrontStudioPage';
 import { StorefrontsPage } from './pages/StorefrontsPage';
 import { TeamPage } from './pages/TeamPage';
 
@@ -67,6 +68,7 @@ export function App() {
         <Route path="labels" element={<LabelsPage />} />
         <Route path="categories" element={<CategoriesPage />} />
         <Route path="storefronts" element={<StorefrontsPage />} />
+        <Route path="storefronts/:id/studio" element={<StorefrontStudioPage />} />
         <Route path="team" element={<TeamPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="invoices" element={<InvoicesPage />} />

@@ -1,3 +1,4 @@
+import type { StoreDesign, StoreSortKey } from './design';
 // Response shapes of the central API (multi_brand_jeweller_backend).
 // Decimal columns arrive as strings (e.g. "180.5"); use toNumber() before arithmetic.
 
@@ -698,7 +699,8 @@ export interface StoreConfig {
   businessModel: BusinessModel;
   priceDisplay: PriceDisplay;
   defaultMoq: number;
-  theme: StorefrontTheme;
+  /** The full website design, with defaults filled in. */
+  theme: StoreDesign;
   settings: Record<string, unknown>;
 }
 
@@ -726,7 +728,7 @@ export interface StoreProduct {
   inStock: boolean;
 }
 
-export type StoreSort = 'newest' | 'price_asc' | 'price_desc';
+export type StoreSort = StoreSortKey;
 
 // ── Barcode labels ──
 

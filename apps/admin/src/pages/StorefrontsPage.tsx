@@ -1,8 +1,9 @@
 import type { BusinessModel, PriceDisplay, Storefront } from '@jeweller/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Globe, Pencil, Plus, Receipt, Store } from 'lucide-react';
+import { ExternalLink, Globe, Palette, Pencil, Plus, Receipt, Store } from 'lucide-react';
 import { CompanyBillingDrawer } from '../components/CompanyBillingDrawer';
 import { type FormEvent, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Badge, Card, cx, Drawer, EmptyState, ErrorText, Field, PageHeader, Spinner } from '../components/ui';
 import { SingleImageField } from '../components/ImageUploader';
@@ -122,16 +123,26 @@ export function StorefrontsPage() {
                     <span className="truncate">{primary?.hostname ?? 'No domain yet'}</span>
                     {s.domains.length > 1 && <span className="text-xs text-ink-400">+{s.domains.length - 1}</span>}
                   </span>
-                  {primary && (
-                    <a
-                      href={`${primary.hostname.endsWith('.localhost') ? 'http' : 'https'}://${primary.hostname}${primary.hostname.endsWith('.localhost') ? ':3001' : ''}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-gold-600 hover:text-gold-700"
-                    >
-                      Visit <ExternalLink className="size-3.5" />
-                    </a>
-                  )}
+                  <span className="flex shrink-0 items-center gap-4">
+                    {me.isSuperAdmin && (
+                      <Link
+                        to={`/storefronts/${s.id}/studio`}
+                        className="inline-flex items-center gap-1 font-medium text-ink-700 hover:text-ink-950"
+                      >
+                        <Palette className="size-3.5" /> Design website
+                      </Link>
+                    )}
+                    {primary && (
+                      <a
+                        href={`${primary.hostname.endsWith('.localhost') ? 'http' : 'https'}://${primary.hostname}${primary.hostname.endsWith('.localhost') ? ':3001' : ''}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-gold-600 hover:text-gold-700"
+                      >
+                        Visit <ExternalLink className="size-3.5" />
+                      </a>
+                    )}
+                  </span>
                 </div>
               </div>
             );

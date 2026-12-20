@@ -26,7 +26,9 @@ export default async function ProductPage({ params }: { params: Params }) {
   if (!config) return null;
   const product = await loadProduct((await params).sku);
   const b2b = isB2B(config);
-  const whatsapp = typeof config.settings.whatsapp === 'string' ? config.settings.whatsapp.replace(/\D/g, '') : '';
+  const whatsapp = (
+    config.theme.social.whatsapp ?? (typeof config.settings.whatsapp === 'string' ? config.settings.whatsapp : '')
+  ).replace(/\D/g, '');
   const enquiry = encodeURIComponent(`Hi ${config.name}, I'm interested in ${product.name} (${product.sku}).`);
 
   return (
@@ -36,7 +38,7 @@ export default async function ProductPage({ params }: { params: Params }) {
           Home
         </Link>
         <span>/</span>
-        <Link href={`/?category=${product.category.slug}#collection`} className="hover:text-stone-700">
+        <Link href={`/shop/${product.category.slug}`} className="hover:text-stone-700">
           {product.category.name}
         </Link>
         <span>/</span>

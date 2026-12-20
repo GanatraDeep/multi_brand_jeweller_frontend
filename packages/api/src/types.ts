@@ -1,4 +1,4 @@
-import type { StoreDesign, StoreSortKey } from './design';
+import type { PublicCheckout, StoreDesign, StoreSortKey } from './design';
 // Response shapes of the central API (multi_brand_jeweller_backend).
 // Decimal columns arrive as strings (e.g. "180.5"); use toNumber() before arithmetic.
 
@@ -572,6 +572,20 @@ export interface Sale {
   discountTotal: Decimal;
   paymentMethod: PaymentMethod | null;
   notes: string | null;
+  /** Website orders: delivery (and COD) charge, address and codes used. */
+  shippingTotal?: Decimal;
+  shippingAddress?: {
+    name?: string;
+    phone?: string;
+    line1: string;
+    line2?: string;
+    landmark?: string;
+    city: string;
+    state: string;
+    pincode: string;
+  } | null;
+  discountCodes?: string[];
+  paymentProvider?: string | null;
   _count?: { items: number };
 }
 
@@ -587,8 +601,9 @@ export interface SaleDetail extends Sale {
     lineTotal: Decimal;
   }[];
   payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string; reference: string | null }[];
-  events: { id: string; status: SaleStatus; note: string | null; createdAt: string; user: { name: string } }[];
-  createdBy: { name: string };
+  /** user is null for steps taken on the website, e.g. an order placed by a customer. */
+  events: { id: string; status: SaleStatus; note: string | null; createdAt: string; user: { name: string } | null }[];
+  createdBy: { name: string } | null;
   invoice: { id: string; number: string } | null;
 }
 
@@ -702,6 +717,8 @@ export interface StoreConfig {
   /** The full website design, with defaults filled in. */
   theme: StoreDesign;
   settings: Record<string, unknown>;
+  /** Whether the website takes orders, how customers can pay and what delivery costs. */
+  checkout: PublicCheckout;
 }
 
 export interface StoreCategory {

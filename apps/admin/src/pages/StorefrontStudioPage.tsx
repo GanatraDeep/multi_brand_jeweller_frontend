@@ -24,19 +24,21 @@ import {
   Text,
 } from '../components/studio/fields';
 import { BlogTab } from '../components/studio/BlogTab';
+import { CheckoutTab } from '../components/studio/CheckoutTab';
 import { OffersTab } from '../components/studio/OffersTab';
 import { SectionsEditor } from '../components/studio/SectionsEditor';
 import { Badge, Card, cx, ErrorText, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 
-type Tab = 'look' | 'home' | 'pages' | 'blog' | 'offers' | 'menus' | 'filters' | 'contact';
+type Tab = 'look' | 'home' | 'pages' | 'blog' | 'offers' | 'checkout' | 'menus' | 'filters' | 'contact';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'look', label: 'Look' },
   { value: 'home', label: 'Home page' },
   { value: 'pages', label: 'Pages' },
   { value: 'blog', label: 'Blog' },
   { value: 'offers', label: 'Offers' },
+  { value: 'checkout', label: 'Checkout & payments' },
   { value: 'menus', label: 'Menus' },
   { value: 'filters', label: 'Shop filters' },
   { value: 'contact', label: 'Contact & SEO' },
@@ -170,6 +172,7 @@ export function StorefrontStudioPage() {
       {design && tab === 'contact' && <ContactTab d={design} set={set} />}
       {tab === 'blog' && <BlogTab storefrontId={sf.id} siteUrl={url} />}
       {tab === 'offers' && <OffersTab storefrontId={sf.id} categories={categories} />}
+      {tab === 'checkout' && <CheckoutTab storefront={sf} canEdit={me.isSuperAdmin} />}
       {(tab === 'home' || tab === 'pages') &&
         (pagesQ.data ? (
           <PagesTab storefrontId={sf.id} pages={pagesQ.data} homeOnly={tab === 'home'} ctx={ctx} siteUrl={url} />

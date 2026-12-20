@@ -275,7 +275,115 @@ export interface CartQuote {
   }[];
   discountTotal: number;
   shipping: number;
+  /** Extra charge for cash on delivery, when chosen. */
+  codFee: number;
   total: number;
   coupon: { code: string; status: 'applied' | 'invalid' | 'not_eligible' | 'not_better'; message: string } | null;
   hints: string[];
+}
+
+/* ---------- Checkout and payments ---------- */
+
+export type PayMethod = 'RAZORPAY' | 'UPI' | 'BANK' | 'COD';
+
+export interface PublicCheckout {
+  enabled: boolean;
+  methods: PayMethod[];
+  minOrder: number | null;
+  shipping: { flatFee: number; freeAbove: number | null; note: string };
+  cod: { fee: number; maxOrder: number | null };
+}
+
+/** The studio's Checkout & payments settings. Secrets are write-only. */
+export interface CheckoutSettings {
+  enabled: boolean;
+  minOrder: number | null;
+  shipping: { flatFee: number; freeAbove: number | null; note: string };
+  cod: { enabled: boolean; fee: number; maxOrder: number | null };
+  upi: { enabled: boolean; vpa: string; payeeName: string };
+  bank: { enabled: boolean; details: string };
+  razorpay: { enabled: boolean; keyId: string; keySecretSet: boolean; webhookSecretSet: boolean };
+  orderNote: string;
+}
+
+export type CheckoutSettingsInput = Omit<CheckoutSettings, 'razorpay'> & {
+  razorpay: { enabled: boolean; keyId: string; keySecret?: string | null; webhookSecret?: string | null };
+};
+
+export interface CheckoutAddress {
+  line1: string;
+  line2?: string;
+  landmark?: string;
+  city: string;
+  state: string;
+  pincode: string;
+}
+
+export interface CheckoutInput {
+  items: { sku: string; quantity: number }[];
+  code?: string | null;
+  paymentMethod: PayMethod;
+  contact: { name: string; email: string; phone: string };
+  address: CheckoutAddress;
+  note?: string;
+}
+
+export interface StoreOrder {
+  number: string;
+  token: string;
+  placedAt: string;
+  status: 'CREATED' | 'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+  paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING' | 'ON_HOLD';
+  paymentMethod: PayMethod | null;
+  items: { sku: string; name: string; quantity: number; unitPrice: number; discount: number; lineTotal: number }[];
+  subtotal: number;
+  discountTotal: number;
+  shippingTotal: number;
+  total: number;
+  amountPaid: number;
+  due: number;
+  discountCodes: string[];
+  shippingAddress: (CheckoutAddress & { name?: string; phone?: string }) | null;
+  contact: { name: string; email: string | null; phone: string | null } | null;
+  timeline: { status: string; at: string }[];
+  pay: {
+    upi: { vpa: string; payeeName: string; link: string | null } | null;
+    bank: string | null;
+    razorpay: { keyId: string | null; orderId: string | null } | null;
+  };
+  orderNote: string;
+  shippingNote: string;
+}
+
+export interface PlacedOrder {
+  order: StoreOrder;
+  razorpay: {
+    keyId: string;
+    orderId: string;
+    amount: number;
+    currency: string;
+    name: string;
+    prefill: { name: string; email: string; contact: string };
+  } | null;
+}
+
+export interface StoreCustomer {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+}
+
+export interface StoreAccount {
+  customer: StoreCustomer;
+  orders: {
+    number: string;
+    token: string | null;
+    placedAt: string;
+    status: StoreOrder['status'];
+    paymentStatus: StoreOrder['paymentStatus'];
+    total: number;
+    items: string[];
+  }[];
 }

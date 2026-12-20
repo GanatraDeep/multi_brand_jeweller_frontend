@@ -19,6 +19,12 @@ export const session = {
   setScope: (s: string) => localStorage.setItem(SCOPE_KEY, s),
 };
 
+/** Where the API is served, as an absolute address. */
+export const API_BASE = new URL(
+  window.__APP_CONFIG__?.apiUrl ?? 'http://localhost:3000',
+  window.location.href,
+).href.replace(/\/$/, '');
+
 export const api = createApiClient({
   baseUrl: window.__APP_CONFIG__?.apiUrl ?? 'http://localhost:3000',
   getToken: session.getToken,

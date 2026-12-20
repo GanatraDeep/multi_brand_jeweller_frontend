@@ -2,6 +2,7 @@ import { ApiError } from '@jeweller/api';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AddToBag } from '@/components/bag/AddToBag';
 import { offersFor, ProductOffers } from '@/components/Offers';
 import { Price } from '@/components/Price';
 import { getStoreApi, getStoreConfig, isB2B } from '@/lib/store';
@@ -87,41 +88,46 @@ export default async function ProductPage({ params }: { params: Params }) {
             )}
           </div>
 
-          {product.variants.length > 1 && (
+          {config.checkout.enabled ? (
             <div className="mt-8">
-              <p className="text-xs font-semibold tracking-[0.18em] text-stone-500 uppercase">Available in</p>
-              <ul className="mt-3 flex flex-wrap gap-2 text-sm">
-                {product.variants.map((v) => (
-                  <li
-                    key={v.sku}
-                    className={`rounded-full px-4 py-2 ring-1 ${v.inStock ? 'bg-white ring-stone-300' : 'text-stone-400 line-through ring-stone-200'}`}
-                  >
-                    {Object.values(v.attributes).join(' / ') || v.sku}
-                  </li>
-                ))}
-              </ul>
+              <AddToBag product={product} />
             </div>
+          ) : (
+            product.variants.length > 1 && (
+              <div className="mt-8">
+                <p className="text-xs font-semibold tracking-[0.18em] text-stone-500 uppercase">Available in</p>
+                <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+                  {product.variants.map((v) => (
+                    <li
+                      key={v.sku}
+                      className={`rounded-full px-4 py-2 ring-1 ${v.inStock ? 'bg-white ring-stone-300' : 'text-stone-400 line-through ring-stone-200'}`}
+                    >
+                      {Object.values(v.attributes).join(' / ') || v.sku}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
           )}
 
-          <div className="mt-10 space-y-3">
-            {whatsapp ? (
-              <a
-                href={`https://wa.me/${whatsapp}?text=${enquiry}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex h-14 w-full items-center justify-center rounded-full bg-brand text-sm font-semibold tracking-wide text-white shadow-lg transition hover:bg-brand-deep"
-              >
-                {b2b ? 'Order on WhatsApp' : 'Ask on WhatsApp'}
-              </a>
-            ) : null}
-            <button
-              type="button"
-              disabled
-              className="h-14 w-full rounded-full border border-stone-300 text-sm font-medium text-stone-400"
+          {whatsapp && (
+            <a
+              href={`https://wa.me/${whatsapp}?text=${enquiry}`}
+              target="_blank"
+              rel="noreferrer"
+              className={
+                config.checkout.enabled
+                  ? 'mt-4 flex h-12 w-full items-center justify-center gap-2 text-sm font-medium text-stone-600 hover:text-brand'
+                  : 'mt-10 flex h-14 w-full items-center justify-center rounded-full bg-brand text-sm font-semibold tracking-wide text-white shadow-lg transition hover:bg-brand-deep'
+              }
             >
-              Cart and checkout coming soon
-            </button>
-          </div>
+              {config.checkout.enabled
+                ? 'Questions? Ask us on WhatsApp'
+                : b2b
+                  ? 'Order on WhatsApp'
+                  : 'Ask on WhatsApp'}
+            </a>
+          )}
 
           {product.description && (
             <details open className="group mt-10 border-t border-stone-200 pt-6">

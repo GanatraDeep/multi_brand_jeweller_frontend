@@ -304,6 +304,18 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
               <p className="font-medium">{s.customer?.name ?? 'Walk-in customer'}</p>
               {s.customer?.phone && <p className="text-sm text-ink-500">{s.customer.phone}</p>}
               {s.customer?.email && <p className="text-sm text-ink-500">{s.customer.email}</p>}
+              {s.shippingAddress && (
+                <p className="mt-2 text-sm whitespace-pre-line text-ink-600">
+                  {[
+                    s.shippingAddress.line1,
+                    s.shippingAddress.line2,
+                    s.shippingAddress.landmark,
+                    `${s.shippingAddress.city}, ${s.shippingAddress.state} ${s.shippingAddress.pincode}`,
+                  ]
+                    .filter(Boolean)
+                    .join('\n')}
+                </p>
+              )}
             </div>
             <div className="card p-4">
               <p className="label">Payment</p>
@@ -346,7 +358,13 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
             <div className="space-y-1 border-t border-ink-200 bg-ivory px-4 py-3 text-sm">
               {Number(s.discountTotal) > 0 && (
                 <p className="flex justify-between text-ink-500">
-                  Discount <span>−{formatInr(s.discountTotal)}</span>
+                  Discount{s.discountCodes?.length ? ` (${s.discountCodes.join(', ')})` : ''}{' '}
+                  <span>−{formatInr(s.discountTotal)}</span>
+                </p>
+              )}
+              {Number(s.shippingTotal ?? 0) > 0 && (
+                <p className="flex justify-between text-ink-500">
+                  Delivery <span>{formatInr(s.shippingTotal!)}</span>
                 </p>
               )}
               <p className="flex justify-between font-medium">
@@ -368,7 +386,7 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
                   />
                   <p className="text-sm font-medium">{titleCase(e.status)}</p>
                   <p className="text-xs text-ink-500">
-                    {e.user.name} · {formatDateTime(e.createdAt)}
+                    {e.user?.name ?? 'Customer on the website'} · {formatDateTime(e.createdAt)}
                   </p>
                   {e.note && <p className="mt-0.5 text-xs text-ink-500">{e.note}</p>}
                 </li>

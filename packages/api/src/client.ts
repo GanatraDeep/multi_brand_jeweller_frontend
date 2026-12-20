@@ -1,6 +1,14 @@
 import type {
   BlogPost,
   CartQuote,
+  CheckoutInput,
+  CheckoutSettings,
+  CheckoutSettingsInput,
+  PayMethod,
+  PlacedOrder,
+  StoreAccount,
+  StoreCustomer,
+  StoreOrder,
   Discount,
   DiscountInput,
   StoreOffer,
@@ -371,6 +379,9 @@ export function createApiClient(opts: ClientOptions) {
         request<Discount>('PATCH', `/admin/storefronts/${id}/discounts/${discountId}`, body),
       removeDiscount: (id: string, discountId: string) =>
         request<void>('DELETE', `/admin/storefronts/${id}/discounts/${discountId}`),
+      checkout: (id: string) => request<CheckoutSettings>('GET', `/admin/storefronts/${id}/checkout`),
+      saveCheckout: (id: string, body: CheckoutSettingsInput) =>
+        request<CheckoutSettings>('PUT', `/admin/storefronts/${id}/checkout`, body),
     },
     categories: {
       list: () => request<Category[]>('GET', '/admin/categories'),
@@ -497,8 +508,18 @@ export function createApiClient(opts: ClientOptions) {
         request<PublicBlogList>('GET', '/store/blog', undefined, q),
       post: (slug: string) => request<PublicBlogPost>('GET', `/store/blog/${encodeURIComponent(slug)}`),
       offers: () => request<StoreOffer[]>('GET', '/store/offers'),
-      quote: (body: { items: { sku: string; quantity: number }[]; code?: string | null }) =>
+      quote: (body: { items: { sku: string; quantity: number }[]; code?: string | null; paymentMethod?: PayMethod }) =>
         request<CartQuote>('POST', '/store/cart/quote', body),
+      checkout: (body: CheckoutInput) => request<PlacedOrder>('POST', '/store/checkout', body),
+      order: (token: string) => request<StoreOrder>('GET', `/store/orders/${encodeURIComponent(token)}`),
+      confirmRazorpay: (token: string, body: { orderId: string; paymentId: string; signature: string }) =>
+        request<StoreOrder>('POST', `/store/orders/${encodeURIComponent(token)}/razorpay`, body),
+      sendCode: (email: string) => request<{ sent: boolean }>('POST', '/store/account/code', { email }),
+      verifyCode: (email: string, code: string) =>
+        request<{ token: string; customer: StoreCustomer }>('POST', '/store/account/verify', { email, code }),
+      account: () => request<StoreAccount>('GET', '/store/account'),
+      updateAccount: (body: { name?: string; phone?: string; address?: string }) =>
+        request<StoreCustomer>('PATCH', '/store/account', body),
     },
   };
 }

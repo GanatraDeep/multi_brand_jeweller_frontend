@@ -1,3 +1,4 @@
+import { ApprovalPendingError } from '@jeweller/api';
 import { clsx } from 'clsx';
 import { Loader2, X } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
@@ -105,6 +106,12 @@ export function EmptyState({
 
 export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null;
+  if (error instanceof ApprovalPendingError)
+    return (
+      <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        Sent to the owner for approval. It is applied as soon as they approve it.
+      </p>
+    );
   return (
     <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
       {error instanceof Error ? error.message : String(error)}
@@ -163,7 +170,7 @@ export function Drawer({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex justify-end">
       <button
         type="button"
         aria-label="Close"
@@ -239,5 +246,49 @@ export function Thumb({ url, className }: { url?: string | null; className?: str
     >
       {url && <img src={url} alt="" className="size-full object-cover" loading="lazy" />}
     </div>
+  );
+}
+
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  hint,
+  note,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: ReactNode;
+  hint?: ReactNode;
+  note?: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={cx('flex items-start gap-3', disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cx(
+          'relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition',
+          checked ? 'bg-ink-900' : 'bg-ink-200',
+        )}
+      >
+        <span
+          className={cx(
+            'inline-block size-4 rounded-full bg-white shadow transition',
+            checked ? 'translate-x-4.5' : 'translate-x-0.5',
+          )}
+        />
+      </button>
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-ink-900">{label}</span>
+        {hint && <span className="block text-xs text-ink-500">{hint}</span>}
+        {note && <span className="mt-0.5 block text-xs text-gold-700">{note}</span>}
+      </span>
+    </label>
   );
 }

@@ -16,6 +16,12 @@ import type {
   SaleInput,
   SaleStatus,
   StaffUser,
+  ProductStatus,
+  ApprovalRequest,
+  ApprovalRule,
+  ApprovalStatus,
+  CategoryImportPreview,
+  ProductBulkAction,
   Preferences,
   DailyReport,
   StockReport,
@@ -53,6 +59,13 @@ export class ApiError extends Error {
     public readonly body: unknown,
   ) {
     super(message);
+  }
+}
+
+/** The change was held for the owner's approval (HTTP 202) instead of being applied. */
+export class ApprovalPendingError extends ApiError {
+  constructor(public readonly request: ApprovalRequest) {
+    super(202, 'Sent to the owner for approval', { request });
   }
 }
 
@@ -133,7 +146,9 @@ export function createApiClient(opts: ClientOptions) {
   ): Promise<T> {
     const res = await send(method, path, body, query, company);
     const text = await res.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+    const data = text ? JSON.parse(text) : undefined;
+    if (res.status === 202 && data?.approvalRequired) throw new ApprovalPendingError(data.request);
+    return data as T;
   }
 
   /** Downloads a file (e.g. an Excel template or report) as a Blob. */
@@ -207,6 +222,16 @@ export function createApiClient(opts: ClientOptions) {
         request<ProductImportResult>('POST', '/admin/import/products', fileForm(file, filename), {
           downloadImages,
         }),
+      categoryTemplate: () => download('/admin/import/categories/template'),
+      previewCategories: (file: Blob, filename: string) =>
+        request<CategoryImportPreview>('POST', '/admin/import/categories/preview', fileForm(file, filename)),
+      importCategories: (file: Blob, filename: string, downloadImages: boolean) =>
+        request<{ saved: { id: string; name: string; created: boolean }[]; skipped: number; warnings: string[] }>(
+          'POST',
+          '/admin/import/categories',
+          fileForm(file, filename),
+          { downloadImages },
+        ),
       purchaseTemplate: () => download('/admin/import/purchase-lines/template'),
       /** Nothing is saved: the checked lines fill the purchase form. */
       previewPurchaseLines: (file: Blob, filename: string) =>
@@ -234,14 +259,37 @@ export function createApiClient(opts: ClientOptions) {
       }) => request<Category>('POST', '/admin/categories', body),
       /** `attributes`, when sent, replaces the whole list. */
       update: (id: string, body: Partial<CategoryInput>) => request<Category>('PATCH', `/admin/categories/${id}`, body),
+      /** Deletes categories that have no products. */
+      remove: (ids: string[]) => request<{ deleted: number }>('POST', '/admin/categories/delete', { ids }),
+    },
+    approvals: {
+      actions: () => request<{ key: string; label: string }[]>('GET', '/admin/approvals/actions'),
+      rules: () => request<ApprovalRule[]>('GET', '/admin/approvals/rules'),
+      setRules: (rules: ApprovalRule[]) => request<ApprovalRule[]>('PUT', '/admin/approvals/rules', rules),
+      list: (status?: ApprovalStatus) => request<ApprovalRequest[]>('GET', '/admin/approvals', undefined, { status }),
+      count: () => request<{ pending: number }>('GET', '/admin/approvals/count'),
+      approve: (id: string, note?: string) =>
+        request<ApprovalRequest>('POST', `/admin/approvals/${id}/approve`, { note }),
+      reject: (id: string, note?: string) =>
+        request<ApprovalRequest>('POST', `/admin/approvals/${id}/reject`, { note }),
+      cancel: (id: string) => request<ApprovalRequest>('POST', `/admin/approvals/${id}/cancel`, {}),
     },
     products: {
-      list: (q: { search?: string; categoryId?: string; page?: number; pageSize?: number } = {}) =>
-        request<Paged<Product>>('GET', '/admin/products', undefined, q),
+      list: (
+        q: { search?: string; categoryId?: string; status?: ProductStatus; page?: number; pageSize?: number } = {},
+      ) => request<Paged<Product>>('GET', '/admin/products', undefined, q),
       get: (id: string) => request<Product>('GET', `/admin/products/${id}`),
       create: (body: ProductInput) => request<Product>('POST', '/admin/products', body),
-      update: (id: string, body: Partial<Pick<ProductInput, 'name' | 'description' | 'status' | 'costPrice'>>) =>
-        request<Product>('PATCH', `/admin/products/${id}`, body),
+      update: (
+        id: string,
+        body: Partial<Pick<ProductInput, 'name' | 'description' | 'status' | 'costPrice' | 'trackStock'>>,
+      ) => request<Product>('PATCH', `/admin/products/${id}`, body),
+      /** "delete" archives products that already have orders, purchases or stock history. */
+      bulk: (action: ProductBulkAction, ids: string[]) =>
+        request<{ updated: number; deleted: number; archived: number }>('POST', '/admin/products/bulk', {
+          action,
+          ids,
+        }),
       setImages: (id: string, images: { url: string; alt?: string }[]) =>
         request<Product>('PUT', `/admin/products/${id}/images`, { images }),
       setListing: (id: string, body: ListingInput) => request<Product>('PUT', `/admin/products/${id}/listings`, body),

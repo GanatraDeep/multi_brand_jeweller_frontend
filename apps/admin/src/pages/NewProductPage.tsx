@@ -5,7 +5,7 @@ import { ImageGalleryEditor } from '../components/ImageUploader';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { BrandDot, Card, cx, ErrorText, Field, PageHeader, Spinner } from '../components/ui';
+import { BrandDot, Card, cx, ErrorText, Field, PageHeader, Spinner, Toggle } from '../components/ui';
 import { api } from '../lib/api';
 import { titleCase } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -41,12 +41,16 @@ export function NewProductPage() {
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
   const [listings, setListings] = useState<Record<string, ListingDraft>>({});
+  const [trackStock, setTrackStock] = useState(true);
+  const [stockByVariantOverride, setStockByVariantOverride] = useState<boolean | null>(null);
 
   const category = categories.data?.find((c) => c.id === categoryId);
   const nextSku = category
     ? `${category.skuPrefix}${String(category.nextSkuNumber).padStart(category.skuPadding, '0')}`
     : null;
   const variants = useMemo(() => combinations(selected), [selected]);
+  const stockByVariant = stockByVariantOverride ?? category?.stockByVariant ?? true;
+  const skuCount = stockByVariant ? variants.length || 1 : 1;
 
   const listing = (id: string): ListingDraft =>
     listings[id] ?? { enabled: true, price: '', discountPercent: '0', moq: '' };
@@ -77,6 +81,8 @@ export function NewProductPage() {
         costPrice: Number(costPrice || 0),
         images: images.map((url) => ({ url })),
         variants,
+        stockByVariant,
+        trackStock,
         listings: listingInputs,
       });
     },
@@ -126,6 +132,7 @@ export function NewProductPage() {
                   onChange={(e) => {
                     setCategoryId(e.target.value);
                     setSelected({});
+                    setStockByVariantOverride(null);
                   }}
                 >
                   <option value="">Select…</option>
@@ -214,7 +221,9 @@ export function NewProductPage() {
               {variants.length > 0 && (
                 <div className="mt-5 rounded-xl bg-ivory p-3">
                   <p className="mb-2 text-xs font-medium text-ink-500">
-                    {variants.length} variants: {nextSku}-01 to {nextSku}-{String(variants.length).padStart(2, '0')}
+                    {stockByVariant
+                      ? `${variants.length} variants, each with its own stock: ${nextSku}-01 to ${nextSku}-${String(variants.length).padStart(2, '0')}`
+                      : `One SKU (${nextSku}) with one stock count. Customers pick from these options:`}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {variants.map((v) => (
@@ -230,6 +239,35 @@ export function NewProductPage() {
               )}
             </Card>
           )}
+
+          <Card title="Stock">
+            <div className="space-y-3">
+              <Toggle
+                checked={trackStock}
+                onChange={setTrackStock}
+                label="Track stock for this product"
+                hint="Turn off for made-to-order or unlimited items. They always show as available."
+              />
+              {category && category.attributes.length > 0 && (
+                <Toggle
+                  checked={stockByVariant}
+                  disabled={!trackStock}
+                  onChange={(v) => setStockByVariantOverride(v)}
+                  label="Keep stock for each variation"
+                  hint={
+                    stockByVariant
+                      ? 'Each size or colour combination gets its own SKU and stock count.'
+                      : 'One SKU and one stock count. Variations are just options the customer picks.'
+                  }
+                  note={
+                    stockByVariantOverride !== null && stockByVariantOverride !== category.stockByVariant
+                      ? `Category default is ${category.stockByVariant ? 'on' : 'off'}`
+                      : undefined
+                  }
+                />
+              )}
+            </div>
+          </Card>
 
           <Card
             title="Brand pricing"
@@ -331,7 +369,11 @@ export function NewProductPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-ink-500">Variants</dt>
-                <dd>{variants.length || 1}</dd>
+                <dd>{skuCount}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-ink-500">Stock</dt>
+                <dd>{!trackStock ? 'Not tracked' : stockByVariant ? 'Per variation' : 'One count'}</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-ink-500">Listed on</dt>

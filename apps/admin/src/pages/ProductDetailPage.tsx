@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ImageGalleryEditor } from '../components/ImageUploader';
 import { PricingEditor } from '../components/PricingEditor';
-import { Badge, Card, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
+import { Badge, Card, ErrorText, Field, PageHeader, Skeleton, Spinner, Toggle } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDate, titleCase } from '../lib/format';
 import { useSession } from '../lib/session';
@@ -38,6 +38,15 @@ export function ProductDetailPage() {
       qc.setQueryData(['product', id], updated);
       void qc.invalidateQueries({ queryKey: ['products'] });
       toast.success('Product saved');
+    },
+  });
+
+  const saveTracking = useMutation({
+    mutationFn: (trackStock: boolean) => api.products.update(id!, { trackStock }),
+    onSuccess: (updated) => {
+      qc.setQueryData(['product', id], updated);
+      void qc.invalidateQueries({ queryKey: ['products'] });
+      toast.success(updated.trackStock ? 'Stock tracking turned on' : 'Stock tracking turned off');
     },
   });
 
@@ -78,7 +87,11 @@ export function ProductDetailPage() {
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-mono">{p.sku}</span> · {p.category.name} · added {formatDate(p.createdAt)}
-            <Badge tone={p.stockQuantity > 0 ? 'good' : 'bad'}>{p.stockQuantity} in stock</Badge>
+            {p.trackStock ? (
+              <Badge tone={p.stockQuantity > 0 ? 'good' : 'bad'}>{p.stockQuantity} in stock</Badge>
+            ) : (
+              <Badge>Stock not tracked</Badge>
+            )}
           </span>
         }
         actions={
@@ -127,6 +140,35 @@ export function ProductDetailPage() {
             <ErrorText error={saveImages.error} />
           </Card>
           <Card title="Variants and stock">
+            <div className="mb-3 rounded-xl bg-ivory p-3">
+              <Toggle
+                checked={p.trackStock}
+                disabled={saveTracking.isPending}
+                onChange={(v) => saveTracking.mutate(v)}
+                label="Track stock"
+                hint={
+                  p.trackStock
+                    ? 'Purchases add stock and orders take it away.'
+                    : 'Always shown as available. Purchases and orders leave the count alone.'
+                }
+              />
+              <ErrorText error={saveTracking.error} />
+            </div>
+            {Object.keys(p.options ?? {}).length > 0 && (
+              <div className="mb-3 space-y-1.5">
+                <p className="text-xs text-ink-500">One stock count; customers choose from:</p>
+                {Object.entries(p.options).map(([k, values]) => (
+                  <div key={k} className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-medium text-ink-700">{k}</span>
+                    {values.map((v) => (
+                      <span key={v} className="rounded-md bg-white px-2 py-0.5 ring-1 ring-ink-200">
+                        {v}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
             <ul className="divide-y divide-ink-100">
               {p.variants.map((v) => (
                 <li key={v.id} className="flex items-center justify-between py-2 text-sm">
@@ -138,9 +180,13 @@ export function ProductDetailPage() {
                         .join(' · ') || 'Standard'}
                     </p>
                   </div>
-                  <Badge tone={v.stockQuantity > 5 ? 'good' : v.stockQuantity > 0 ? 'warn' : 'bad'}>
-                    {v.stockQuantity}
-                  </Badge>
+                  {p.trackStock ? (
+                    <Badge tone={v.stockQuantity > 5 ? 'good' : v.stockQuantity > 0 ? 'warn' : 'bad'}>
+                      {v.stockQuantity}
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-ink-400">Not tracked</span>
+                  )}
                 </li>
               ))}
             </ul>

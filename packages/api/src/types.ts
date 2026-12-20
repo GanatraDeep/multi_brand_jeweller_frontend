@@ -40,6 +40,7 @@ export interface SidebarLayout {
 
 export interface Preferences {
   sidebar?: SidebarLayout;
+  views?: Record<string, ListView>;
 }
 
 export interface Company {
@@ -92,6 +93,9 @@ export interface Category {
   skuPadding: number;
   nextSkuNumber: number;
   imageUrl: string | null;
+  isActive: boolean;
+  /** New products get a SKU and stock per variation (true) or one SKU with the variations as options (false). */
+  stockByVariant: boolean;
   attributes: { id: string; name: string; values: string[]; sortOrder: number }[];
   _count?: { products: number };
 }
@@ -103,6 +107,7 @@ export interface CategoryInput {
   skuPadding?: number;
   isActive?: boolean;
   imageUrl?: string | null;
+  stockByVariant?: boolean;
   attributes?: { name: string; values?: string[]; sortOrder?: number }[];
 }
 
@@ -120,7 +125,12 @@ export interface Product {
   description: string | null;
   status: ProductStatus;
   costPrice: Decimal;
+  /** Off for made-to-order items: orders never check or reduce stock. */
+  trackStock: boolean;
+  /** Variation choices when stock is kept for the product as a whole. */
+  options: Record<string, string[]>;
   createdAt: string;
+  updatedAt: string;
   category: { id: string; name: string; skuPrefix: string };
   images: { id: string; url: string; alt: string | null; sortOrder: number }[];
   variants: ProductVariant[];
@@ -153,7 +163,63 @@ export interface ProductInput {
   costPrice?: number;
   images?: { url: string; alt?: string }[];
   variants?: Record<string, string>[];
+  /** Default: the category's setting. */
+  stockByVariant?: boolean;
+  trackStock?: boolean;
   listings?: ListingInput[];
+}
+
+export type ProductBulkAction = 'delete' | 'archive' | 'activate' | 'draft' | 'trackStock' | 'untrackStock';
+
+export interface CategoryImportPreview {
+  columnsMissing: string[];
+  total: number;
+  valid: number;
+  rows: {
+    row: number;
+    name?: string;
+    skuPrefix?: string;
+    slug: string;
+    stockByVariant: boolean;
+    attributes: { name: string; values: string[] }[];
+    image?: string;
+    action: 'create' | 'update';
+    errors: string[];
+    warnings: string[];
+  }[];
+}
+
+export interface ApprovalRule {
+  id?: string;
+  action: string;
+  appliesTo: 'ALL_STAFF' | 'ROLES' | 'USERS';
+  roleIds: string[];
+  userIds: string[];
+  isActive: boolean;
+}
+
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'FAILED';
+
+export interface ApprovalRequest {
+  id: string;
+  action: string;
+  targetId: string | null;
+  summary: string;
+  payload: unknown;
+  status: ApprovalStatus;
+  requestedBy: { id: string; name: string };
+  decidedBy: { id: string; name: string } | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface ListView {
+  layout?: 'grid' | 'list';
+  imageSize?: 'none' | 'sm' | 'md' | 'lg';
+  columns?: string[];
+  pageSize?: number;
 }
 
 export interface StockRow {

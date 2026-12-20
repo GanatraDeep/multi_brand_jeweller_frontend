@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   ScanBarcode,
+  ShieldCheck,
   ShoppingBag,
   Store,
   Tags,
@@ -35,6 +36,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'categories', to: '/categories', label: 'Categories', icon: Tags },
   { key: 'storefronts', to: '/storefronts', label: 'Storefronts', icon: Store },
   { key: 'team', to: '/team', label: 'Team', icon: Users, superOnly: true },
+  { key: 'approvals', to: '/approvals', label: 'Approvals', icon: ShieldCheck },
 ];
 
 export const NAV_BY_KEY = new Map(NAV_ITEMS.map((n) => [n.key, n]));
@@ -58,6 +60,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     { t: 'h', id: 'setup', title: 'Setup' },
     link('storefronts'),
     link('team'),
+    link('approvals'),
   ],
   hidden: [],
 };

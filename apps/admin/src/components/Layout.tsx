@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { ALL } from '../lib/api';
+import { useQuery } from '@tanstack/react-query';
+import { ALL, api } from '../lib/api';
 import { buildSidebar, type NavLinkNode, type NavSection, normalizeSidebar } from '../lib/nav';
 import { useSession } from '../lib/session';
 import { BrandMark, Credits, PRODUCT_NAME } from './Brand';
@@ -28,6 +29,21 @@ function useCollapsed() {
   return { collapsed, toggle };
 }
 
+function PendingBadge() {
+  const count = useQuery({
+    queryKey: ['approvals', 'count'],
+    queryFn: api.approvals.count,
+    refetchInterval: 60_000,
+  });
+  const n = count.data?.pending ?? 0;
+  if (!n) return null;
+  return (
+    <span className="ml-auto rounded-full bg-gold-400 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-ink-950">
+      {n > 99 ? '99+' : n}
+    </span>
+  );
+}
+
 function NavItemLink({ node, onNavigate, nested }: { node: NavLinkNode; onNavigate?: () => void; nested?: boolean }) {
   const Icon = node.item.icon;
   return (
@@ -52,6 +68,7 @@ function NavItemLink({ node, onNavigate, nested }: { node: NavLinkNode; onNaviga
             )}
           />
           <span className="truncate">{node.label}</span>
+          {node.item.key === 'approvals' && <PendingBadge />}
         </>
       )}
     </NavLink>

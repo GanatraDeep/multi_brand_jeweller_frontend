@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { Skeleton } from './components/ui';
 import { SessionProvider } from './lib/session';
+import { ApprovalsPage } from './pages/ApprovalsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ImportProductsPage } from './pages/ImportProductsPage';
@@ -53,6 +54,7 @@ export function App() {
         <Route path="categories" element={<CategoriesPage />} />
         <Route path="storefronts" element={<StorefrontsPage />} />
         <Route path="team" element={<TeamPage />} />
+        <Route path="approvals" element={<ApprovalsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

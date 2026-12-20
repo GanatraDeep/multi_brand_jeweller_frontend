@@ -15,6 +15,7 @@ import {
   type LucideIcon,
   MapPin,
   Newspaper,
+  Percent,
   MessageSquareQuote,
   Plus,
   Sparkles,
@@ -149,6 +150,13 @@ export const SECTION_TYPES: {
     note: 'Phone, WhatsApp, email and address from Contact settings',
     icon: MapPin,
     make: () => ({ id: uid(), type: 'contact', title: 'Contact us', showMap: false }),
+  },
+  {
+    type: 'offers',
+    label: 'Offers and coupon codes',
+    note: 'Running sales and codes from the Offers tab',
+    icon: Percent,
+    make: () => ({ id: uid(), type: 'offers', title: 'Offers for you' }),
   },
   {
     type: 'posts',
@@ -785,6 +793,18 @@ function SectionFields({ s, set, ctx }: { s: StoreSection; set: (s: StoreSection
               onChange={(mapQuery) => up<Of<'contact'>>({ mapQuery })}
             />
           )}
+        </>
+      );
+    }
+    case 'offers': {
+      const c = s as Of<'offers'>;
+      return (
+        <>
+          <p className="text-xs text-ink-500">Shows every offer marked "Show on the website" in the Offers tab.</p>
+          <Grid>
+            <Text label="Title" value={c.title} onChange={(title) => up<Of<'offers'>>({ title })} max={80} />
+            <Text label="Text (optional)" value={c.text} onChange={(text) => up<Of<'offers'>>({ text })} max={300} />
+          </Grid>
         </>
       );
     }

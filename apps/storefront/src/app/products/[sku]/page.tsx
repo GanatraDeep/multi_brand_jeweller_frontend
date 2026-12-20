@@ -2,6 +2,7 @@ import { ApiError } from '@jeweller/api';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { offersFor, ProductOffers } from '@/components/Offers';
 import { Price } from '@/components/Price';
 import { getStoreApi, getStoreConfig, isB2B } from '@/lib/store';
 
@@ -25,6 +26,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   const config = await getStoreConfig();
   if (!config) return null;
   const product = await loadProduct((await params).sku);
+  const offers = offersFor(await (await getStoreApi()).store.offers(), product);
   const b2b = isB2B(config);
   const whatsapp = (
     config.theme.social.whatsapp ?? (typeof config.settings.whatsapp === 'string' ? config.settings.whatsapp : '')
@@ -69,6 +71,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             <Price product={product} large />
             {!b2b && <p className="mt-1 text-xs text-stone-500">Inclusive of all taxes</p>}
           </div>
+          <ProductOffers offers={offers} />
 
           <div className="mt-6 flex flex-wrap gap-2 text-sm">
             <span

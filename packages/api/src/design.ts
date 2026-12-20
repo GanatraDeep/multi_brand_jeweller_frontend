@@ -109,6 +109,7 @@ export type StoreSection = SectionBase &
     | { type: 'faq'; title?: string; items: { q: string; a: string }[] }
     | { type: 'contact'; title?: string; text?: string; showMap?: boolean; mapQuery?: string }
     | { type: 'posts'; title?: string; tag?: string; limit: number }
+    | { type: 'offers'; title?: string; text?: string }
   );
 export type StoreSectionType = StoreSection['type'];
 
@@ -184,4 +185,97 @@ export interface PublicBlogPost extends PublicPostCard {
   productSkus: string[];
   seo: StorePageSeo;
   related: PublicPostCard[];
+}
+
+/* ---------- Offers and discounts ---------- */
+
+export type DiscountKind = 'COUPON' | 'AUTOMATIC';
+export type DiscountType = 'PERCENT' | 'FIXED' | 'FREE_SHIPPING';
+export type DiscountScope = 'ALL' | 'CATEGORIES' | 'PRODUCTS';
+
+export interface DiscountInput {
+  name: string;
+  kind: DiscountKind;
+  code?: string | null;
+  type: DiscountType;
+  value: number;
+  maxDiscount?: number | null;
+  minOrder?: number | null;
+  minQuantity?: number | null;
+  scope: DiscountScope;
+  categorySlugs: string[];
+  productSkus: string[];
+  startsAt?: string | null;
+  endsAt?: string | null;
+  usageLimit?: number | null;
+  perCustomerLimit?: number | null;
+  firstOrderOnly: boolean;
+  combinesWithAutomatic: boolean;
+  showOnSite: boolean;
+  isActive: boolean;
+}
+
+export interface Discount extends DiscountInput {
+  id: string;
+  storefrontId: string;
+  code: string | null;
+  usedCount: number;
+  /** e.g. "20% off on orders above ₹1,499" */
+  summary: string;
+  status: 'active' | 'scheduled' | 'ended' | 'paused' | 'used_up';
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A running offer as the website shows it. */
+export interface StoreOffer {
+  id: string;
+  name: string;
+  kind: DiscountKind;
+  code: string | null;
+  type: DiscountType;
+  value: number;
+  minOrder: number | null;
+  scope: DiscountScope;
+  categorySlugs: string[];
+  productSkus: string[];
+  endsAt: string | null;
+  firstOrderOnly: boolean;
+  summary: string;
+}
+
+export interface CartQuoteLine {
+  sku: string;
+  productSku: string;
+  name: string;
+  attributes: Record<string, string>;
+  imageUrl: string | null;
+  category: string | null;
+  unitPrice: number;
+  compareAtPrice: number | null;
+  quantity: number;
+  moq: number;
+  inStock: boolean;
+  available: number | null;
+  lineTotal: number;
+  discount: number;
+}
+
+export interface CartQuote {
+  lines: CartQuoteLine[];
+  missing: string[];
+  subtotal: number;
+  applied: {
+    id: string;
+    name: string;
+    kind: DiscountKind;
+    code: string | null;
+    amount: number;
+    freeShipping: boolean;
+  }[];
+  discountTotal: number;
+  shipping: number;
+  total: number;
+  coupon: { code: string; status: 'applied' | 'invalid' | 'not_eligible' | 'not_better'; message: string } | null;
+  hints: string[];
 }

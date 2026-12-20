@@ -24,17 +24,19 @@ import {
   Text,
 } from '../components/studio/fields';
 import { BlogTab } from '../components/studio/BlogTab';
+import { OffersTab } from '../components/studio/OffersTab';
 import { SectionsEditor } from '../components/studio/SectionsEditor';
 import { Badge, Card, cx, ErrorText, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 
-type Tab = 'look' | 'home' | 'pages' | 'blog' | 'menus' | 'filters' | 'contact';
+type Tab = 'look' | 'home' | 'pages' | 'blog' | 'offers' | 'menus' | 'filters' | 'contact';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'look', label: 'Look' },
   { value: 'home', label: 'Home page' },
   { value: 'pages', label: 'Pages' },
   { value: 'blog', label: 'Blog' },
+  { value: 'offers', label: 'Offers' },
   { value: 'menus', label: 'Menus' },
   { value: 'filters', label: 'Shop filters' },
   { value: 'contact', label: 'Contact & SEO' },
@@ -128,6 +130,7 @@ export function StorefrontStudioPage() {
         <option value="/">Home</option>
         <option value="/shop">Shop all</option>
         <option value="/blog">Blog</option>
+        <option value="/offers">Offers</option>
         {categories.map((c) => (
           <option key={c.slug} value={`/shop/${c.slug}`}>
             {c.name}
@@ -166,6 +169,7 @@ export function StorefrontStudioPage() {
       {design && tab === 'filters' && <FiltersTab d={design} set={set} categories={categories} />}
       {design && tab === 'contact' && <ContactTab d={design} set={set} />}
       {tab === 'blog' && <BlogTab storefrontId={sf.id} siteUrl={url} />}
+      {tab === 'offers' && <OffersTab storefrontId={sf.id} categories={categories} />}
       {(tab === 'home' || tab === 'pages') &&
         (pagesQ.data ? (
           <PagesTab storefrontId={sf.id} pages={pagesQ.data} homeOnly={tab === 'home'} ctx={ctx} siteUrl={url} />

@@ -1,5 +1,9 @@
 import type {
   BlogPost,
+  CartQuote,
+  Discount,
+  DiscountInput,
+  StoreOffer,
   BlogPostInput,
   BlogPostSummary,
   PublicBlogList,
@@ -360,6 +364,13 @@ export function createApiClient(opts: ClientOptions) {
       updatePost: (id: string, postId: string, body: Partial<BlogPostInput>) =>
         request<BlogPost>('PATCH', `/admin/storefronts/${id}/posts/${postId}`, body),
       removePost: (id: string, postId: string) => request<void>('DELETE', `/admin/storefronts/${id}/posts/${postId}`),
+      discounts: (id: string) => request<Discount[]>('GET', `/admin/storefronts/${id}/discounts`),
+      createDiscount: (id: string, body: DiscountInput) =>
+        request<Discount>('POST', `/admin/storefronts/${id}/discounts`, body),
+      updateDiscount: (id: string, discountId: string, body: Partial<DiscountInput>) =>
+        request<Discount>('PATCH', `/admin/storefronts/${id}/discounts/${discountId}`, body),
+      removeDiscount: (id: string, discountId: string) =>
+        request<void>('DELETE', `/admin/storefronts/${id}/discounts/${discountId}`),
     },
     categories: {
       list: () => request<Category[]>('GET', '/admin/categories'),
@@ -485,6 +496,9 @@ export function createApiClient(opts: ClientOptions) {
       blog: (q: { tag?: string; page?: number; pageSize?: number } = {}) =>
         request<PublicBlogList>('GET', '/store/blog', undefined, q),
       post: (slug: string) => request<PublicBlogPost>('GET', `/store/blog/${encodeURIComponent(slug)}`),
+      offers: () => request<StoreOffer[]>('GET', '/store/offers'),
+      quote: (body: { items: { sku: string; quantity: number }[]; code?: string | null }) =>
+        request<CartQuote>('POST', '/store/cart/quote', body),
     },
   };
 }

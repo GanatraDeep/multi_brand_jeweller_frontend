@@ -1,5 +1,6 @@
 import type { StoreConfig, StoreSection } from '@jeweller/api';
 import Link from 'next/link';
+import { OfferCards } from '@/components/Offers';
 import { PostCard } from '@/components/PostCard';
 import { ProductCard } from '@/components/ProductCard';
 import { SmartLink } from '@/components/SmartLink';
@@ -332,6 +333,20 @@ function Contact({ s, config }: { s: Of<'contact'>; config: StoreConfig }) {
   );
 }
 
+async function Offers({ s }: { s: Of<'offers'> }) {
+  const offers = await (await getStoreApi()).store.offers();
+  if (!offers.length) return null;
+  return (
+    <section className={wrap}>
+      <Title>{s.title}</Title>
+      {s.text && <p className="mt-3 max-w-xl opacity-75">{s.text}</p>}
+      <div className="mt-8">
+        <OfferCards offers={offers.slice(0, 6)} />
+      </div>
+    </section>
+  );
+}
+
 async function Posts({ s }: { s: Of<'posts'> }) {
   const blog = await (await getStoreApi()).store.blog({ tag: s.tag || undefined, pageSize: s.limit ?? 3 });
   if (!blog.items.length) return null;
@@ -383,6 +398,8 @@ export function Sections({ sections, config }: { sections: StoreSection[]; confi
             return <Faq key={s.id} s={s} />;
           case 'contact':
             return <Contact key={s.id} s={s} config={config} />;
+          case 'offers':
+            return <Offers key={s.id} s={s} />;
           case 'posts':
             return <Posts key={s.id} s={s} />;
           default:

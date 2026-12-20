@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, LogOut, Menu, PanelLeft, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { ErrorBoundary } from './ErrorBoundary';
 import { useQuery } from '@tanstack/react-query';
 import { ALL, api } from '../lib/api';
 import { buildSidebar, type NavLinkNode, type NavSection, normalizeSidebar } from '../lib/nav';
@@ -319,7 +320,9 @@ export function Layout() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-        <Outlet />
+        <ErrorBoundary key={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <SidebarEditor open={customizing} onClose={() => setCustomizing(false)} />
     </div>

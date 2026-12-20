@@ -424,7 +424,10 @@ function TemplateEditor({
   onSaved: () => void;
 }) {
   const [d, setD] = useState<Draft>(initial);
-  useEffect(() => window.scrollTo({ top: 0 }), []);
+  useEffect(() => {
+    // Newer browsers return a promise from scrollTo; an effect must not return it.
+    window.scrollTo({ top: 0 });
+  }, []);
   const s = d.settings;
   const set = <K extends keyof InvoiceTemplateSettings>(k: K, v: InvoiceTemplateSettings[K]) =>
     setD((x) => ({ ...x, settings: { ...x.settings, [k]: v } }));

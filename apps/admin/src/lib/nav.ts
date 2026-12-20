@@ -2,8 +2,10 @@ import type { SidebarLayout, SidebarRow } from '@jeweller/api';
 import {
   BarChart3,
   Boxes,
+  CalendarCheck,
   ClipboardList,
   Contact,
+  FileText,
   Gem,
   LayoutDashboard,
   type LucideIcon,
@@ -28,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'reports', to: '/reports', label: 'Reports', icon: BarChart3 },
   { key: 'orders', to: '/orders', label: 'Orders', icon: ShoppingBag },
+  { key: 'invoices', to: '/invoices', label: 'Invoices', icon: FileText },
   { key: 'customers', to: '/customers', label: 'Customers', icon: Contact },
   { key: 'products', to: '/products', label: 'Products', icon: Gem },
   { key: 'inventory', to: '/inventory', label: 'Inventory', icon: Boxes },
@@ -37,6 +40,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'storefronts', to: '/storefronts', label: 'Storefronts', icon: Store },
   { key: 'team', to: '/team', label: 'Team', icon: Users, superOnly: true },
   { key: 'approvals', to: '/approvals', label: 'Approvals', icon: ShieldCheck },
+  { key: 'attendance', to: '/attendance', label: 'Attendance', icon: CalendarCheck },
 ];
 
 export const NAV_BY_KEY = new Map(NAV_ITEMS.map((n) => [n.key, n]));
@@ -50,6 +54,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     link('reports'),
     { t: 'h', id: 'sell', title: 'Sell' },
     link('orders'),
+    link('invoices'),
     link('customers'),
     { t: 'h', id: 'stock', title: 'Catalogue & stock' },
     link('products'),
@@ -60,6 +65,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     { t: 'h', id: 'setup', title: 'Setup' },
     link('storefronts'),
     link('team'),
+    link('attendance'),
     link('approvals'),
   ],
   hidden: [],

@@ -1,6 +1,7 @@
 import type { BusinessModel, PriceDisplay, Storefront } from '@jeweller/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Globe, Pencil, Plus, Store } from 'lucide-react';
+import { ExternalLink, Globe, Pencil, Plus, Receipt, Store } from 'lucide-react';
+import { CompanyBillingDrawer } from '../components/CompanyBillingDrawer';
 import { type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Badge, Card, cx, Drawer, EmptyState, ErrorText, Field, PageHeader, Spinner } from '../components/ui';
@@ -30,6 +31,7 @@ const slugify = (s: string) =>
 export function StorefrontsPage() {
   const { storefronts, me } = useSession();
   const [editing, setEditing] = useState<Storefront | 'new' | null>(null);
+  const [billing, setBilling] = useState(false);
 
   return (
     <>
@@ -38,9 +40,14 @@ export function StorefrontsPage() {
         subtitle="Every brand runs on the same catalogue and stock. Add a new brand here; no code change needed."
         actions={
           me.isSuperAdmin && (
-            <button type="button" className="btn-gold" onClick={() => setEditing('new')}>
-              <Plus className="size-4" /> Add brand
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setBilling(true)}>
+                <Receipt className="size-4" /> GST and invoice details
+              </button>
+              <button type="button" className="btn-gold" onClick={() => setEditing('new')}>
+                <Plus className="size-4" /> Add brand
+              </button>
+            </div>
           )
         }
       />
@@ -132,6 +139,7 @@ export function StorefrontsPage() {
         </div>
       )}
       <StorefrontDrawer storefront={editing} onClose={() => setEditing(null)} />
+      <CompanyBillingDrawer open={billing} onClose={() => setBilling(false)} />
     </>
   );
 }

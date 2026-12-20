@@ -96,3 +96,10 @@ body {
     @apply cursor-pointer hover:bg-gold-50/60;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}

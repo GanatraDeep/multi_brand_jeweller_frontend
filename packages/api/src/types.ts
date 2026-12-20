@@ -47,7 +47,189 @@ export interface Company {
   id: string;
   name: string;
   slug: string;
+  legalName: string | null;
+  gstin: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  state: string | null;
+  invoicePrefix: string;
+  /** GST % included in selling prices; 0 = bill of supply. */
+  gstRate: Decimal;
+  hsnCode: string;
+  bankDetails: string | null;
+  invoiceTerms: string | null;
   storefronts: { id: string; name: string; slug: string }[];
+}
+
+export type CompanyBillingInput = Partial<
+  Pick<
+    Company,
+    | 'legalName'
+    | 'gstin'
+    | 'email'
+    | 'phone'
+    | 'address'
+    | 'state'
+    | 'invoicePrefix'
+    | 'hsnCode'
+    | 'bankDetails'
+    | 'invoiceTerms'
+  >
+> & { gstRate?: number };
+
+export interface InvoiceParty {
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  gstin?: string | null;
+  address?: string | null;
+}
+
+export interface InvoiceSeller extends InvoiceParty {
+  brand: string;
+  state: string | null;
+  hsnCode: string;
+  bankDetails: string | null;
+  terms: string | null;
+}
+
+export type InvoiceStatus = 'PAID' | 'PARTIAL' | 'PENDING' | 'ON_HOLD';
+
+export interface Invoice {
+  id: string;
+  companyId: string;
+  number: string;
+  invoiceDate: string;
+  seller: InvoiceSeller;
+  billTo: InvoiceParty;
+  placeOfSupply: string | null;
+  interState: boolean;
+  taxRate: Decimal;
+  taxableValue: Decimal;
+  cgst: Decimal;
+  sgst: Decimal;
+  igst: Decimal;
+  total: Decimal;
+  onHold: boolean;
+  notes: string | null;
+  status: InvoiceStatus;
+  amountDue: number;
+  company: { id: string; name: string };
+  sale: {
+    id: string;
+    number: string;
+    total: Decimal;
+    amountPaid: Decimal;
+    paymentStatus: PaymentStatus;
+    status: SaleStatus;
+  };
+}
+
+export interface InvoiceDetail extends Invoice {
+  createdBy: { name: string };
+  sale: Invoice['sale'] & {
+    saleDate: string;
+    subtotal: Decimal;
+    discountTotal: Decimal;
+    paymentMethod: PaymentMethod | null;
+    storefront: { name: string } | null;
+    items: {
+      id: string;
+      sku: string;
+      productName: string;
+      quantity: number;
+      unitPrice: Decimal;
+      discount: Decimal;
+      lineTotal: Decimal;
+    }[];
+    payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string; reference: string | null }[];
+  };
+}
+
+export type AttendanceStatus =
+  'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'PAID_LEAVE' | 'UNPAID_LEAVE' | 'HOLIDAY' | 'WEEK_OFF';
+
+export interface Employee {
+  id: string;
+  code: string;
+  name: string;
+  companyId: string;
+  userId: string | null;
+  department: string | null;
+  designation: string | null;
+  managerId: string | null;
+  phone: string | null;
+  email: string | null;
+  joinedOn: string | null;
+  monthlySalary: Decimal;
+  allowances: Decimal;
+  deductions: Decimal;
+  bankDetails: string | null;
+  status: 'ACTIVE' | 'INACTIVE';
+  company: { id: string; name: string };
+  user: { id: string; name: string; email: string } | null;
+  manager: { id: string; name: string } | null;
+}
+
+export interface EmployeeInput {
+  companyId: string;
+  code?: string;
+  name: string;
+  userId?: string | null;
+  department?: string | null;
+  designation?: string | null;
+  managerId?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  joinedOn?: string | null;
+  monthlySalary?: number;
+  allowances?: number;
+  deductions?: number;
+  bankDetails?: string | null;
+  status?: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface AttendanceDay {
+  status: AttendanceStatus;
+  inTime: string | null;
+  outTime: string | null;
+  note: string | null;
+}
+
+export interface AttendanceRegister {
+  month: string;
+  days: string[];
+  employees: {
+    id: string;
+    code: string;
+    name: string;
+    department: string | null;
+    designation: string | null;
+    status: 'ACTIVE' | 'INACTIVE';
+    company: { id: string; name: string };
+    records: Record<string, AttendanceDay>;
+    summary: Record<AttendanceStatus, number> & {
+      marked: number;
+      unmarked: number;
+      payableDays: number;
+      /** Left out on your own view. */
+      monthlySalary?: number;
+      earned?: number;
+      allowances?: number;
+      deductions?: number;
+      estimatedPay?: number;
+    };
+  }[];
+}
+
+export interface AttendanceEntry {
+  employeeId: string;
+  date: string;
+  status: AttendanceStatus | null;
+  inTime?: string | null;
+  outTime?: string | null;
+  note?: string | null;
 }
 
 export interface StorefrontTheme {
@@ -353,6 +535,7 @@ export interface SaleDetail extends Sale {
   payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string; reference: string | null }[];
   events: { id: string; status: SaleStatus; note: string | null; createdAt: string; user: { name: string } }[];
   createdBy: { name: string };
+  invoice: { id: string; number: string } | null;
 }
 
 export interface Dashboard {

@@ -4,6 +4,9 @@ import { Layout } from './components/Layout';
 import { Skeleton } from './components/ui';
 import { SessionProvider } from './lib/session';
 import { ApprovalsPage } from './pages/ApprovalsPage';
+import { AttendancePage } from './pages/AttendancePage';
+import { InvoicePage, InvoicePrintPage } from './pages/InvoicePage';
+import { InvoicesPage } from './pages/InvoicesPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ImportProductsPage } from './pages/ImportProductsPage';
@@ -26,6 +29,14 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/print/invoice/:id"
+        element={
+          <SessionProvider fallback={<Navigate to="/login" replace />}>
+            <InvoicePrintPage />
+          </SessionProvider>
+        }
+      />
       <Route
         element={
           <SessionProvider fallback={<Navigate to="/login" replace />}>
@@ -55,6 +66,9 @@ export function App() {
         <Route path="storefronts" element={<StorefrontsPage />} />
         <Route path="team" element={<TeamPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
+        <Route path="invoices" element={<InvoicesPage />} />
+        <Route path="invoices/:id" element={<InvoicePage />} />
+        <Route path="attendance" element={<AttendancePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

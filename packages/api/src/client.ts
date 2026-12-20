@@ -1,4 +1,13 @@
 import type {
+  AttendanceEntry,
+  AttendanceRegister,
+  CompanyBillingInput,
+  Employee,
+  EmployeeInput,
+  InvoiceDetail,
+  Invoice,
+  InvoiceParty,
+  InvoiceStatus,
   Category,
   CategoryInput,
   Company,
@@ -177,6 +186,37 @@ export function createApiClient(opts: ClientOptions) {
       list: () => request<Company[]>('GET', '/admin/companies'),
       create: (body: { name: string; slug: string; legalName?: string; gstin?: string; invoicePrefix?: string }) =>
         request<Company>('POST', '/admin/companies', body),
+      /** Legal name, GSTIN, state, GST rate and other details printed on invoices. Super admin only. */
+      update: (id: string, body: CompanyBillingInput) => request<Company>('PATCH', `/admin/companies/${id}`, body),
+    },
+    invoices: {
+      list: (q: { search?: string; status?: InvoiceStatus; page?: number; pageSize?: number } = {}) =>
+        request<Paged<Invoice>>('GET', '/admin/invoices', undefined, q),
+      get: (id: string) => request<InvoiceDetail>('GET', `/admin/invoices/${id}`),
+      /** Raises the invoice for an order. companyId: the order's company. */
+      create: (body: {
+        companyId: string;
+        saleId: string;
+        placeOfSupply?: string;
+        billTo?: InvoiceParty;
+        notes?: string;
+      }) => request<InvoiceDetail>('POST', '/admin/invoices', body),
+      update: (id: string, companyId: string, body: { onHold?: boolean; notes?: string | null }) =>
+        request<InvoiceDetail>('PATCH', `/admin/invoices/${id}`, { ...body, companyId }),
+      xlsx: (id: string) => download(`/admin/invoices/${id}/xlsx`),
+    },
+    hr: {
+      employees: () => request<Employee[]>('GET', '/admin/hr/employees'),
+      createEmployee: (body: EmployeeInput) => request<Employee>('POST', '/admin/hr/employees', body),
+      updateEmployee: (id: string, body: Partial<EmployeeInput> & { companyId: string }) =>
+        request<Employee>('PATCH', `/admin/hr/employees/${id}`, body),
+      register: (q: { month?: string; status?: 'ACTIVE' | 'INACTIVE' | 'ALL' } = {}) =>
+        request<AttendanceRegister>('GET', '/admin/hr/attendance', undefined, q),
+      /** Saves days for employees of one company; status null clears a day. */
+      mark: (companyId: string, entries: AttendanceEntry[]) =>
+        request<{ saved: number }>('PUT', '/admin/hr/attendance', { companyId, entries }),
+      myAttendance: (month?: string) =>
+        request<AttendanceRegister>('GET', '/admin/hr/me/attendance', undefined, { month }),
     },
     reports: {
       daily: (date?: string) => request<DailyReport>('GET', '/admin/reports/daily', undefined, { date }),

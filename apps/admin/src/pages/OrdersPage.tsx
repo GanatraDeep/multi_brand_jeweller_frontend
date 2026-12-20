@@ -1,6 +1,7 @@
-import { formatInr, type PaymentInput, type PaymentMethod, type SaleStatus } from '@jeweller/api';
+import { formatInr, type PaymentInput, type PaymentMethod, type SaleDetail, type SaleStatus } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Plus, Search, ShoppingBag, XCircle } from 'lucide-react';
+import { Check, FileText, Plus, Search, ShoppingBag, XCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 import { type FormEvent, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
@@ -295,6 +296,8 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
           )}
           <ErrorText error={advance.error ?? cancel.error} />
 
+          {s.status !== 'CANCELLED' && <InvoicePanel sale={s} onDone={() => void order.refetch()} />}
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="card p-4">
               <p className="label">Customer</p>
@@ -380,6 +383,93 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
 }
 
 const DIRECT = '';
+
+/** Shows the order's invoice, or raises one with the customer's state and GSTIN. */
+function InvoicePanel({ sale, onDone }: { sale: SaleDetail; onDone: () => void }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [placeOfSupply, setPlaceOfSupply] = useState('');
+  const [gstin, setGstin] = useState('');
+  const create = useMutation({
+    mutationFn: () =>
+      api.invoices.create({
+        companyId: sale.companyId,
+        saleId: sale.id,
+        placeOfSupply: placeOfSupply.trim() || undefined,
+        billTo: gstin.trim()
+          ? {
+              name: sale.customer?.name ?? 'Walk-in customer',
+              phone: sale.customer?.phone ?? null,
+              email: sale.customer?.email ?? null,
+              gstin: gstin.trim().toUpperCase(),
+            }
+          : undefined,
+      }),
+    onSuccess: (inv) => {
+      void qc.invalidateQueries({ queryKey: ['invoices'] });
+      toast.success(`Invoice ${inv.number} raised`);
+      onDone();
+      navigate(`/invoices/${inv.id}`);
+    },
+  });
+  if (sale.invoice)
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm ring-1 ring-emerald-100">
+        <FileText className="size-4 text-emerald-700" />
+        <span className="flex-1 text-emerald-900">
+          Invoice <span className="font-medium">{sale.invoice.number}</span>
+        </span>
+        <Link to={`/invoices/${sale.invoice.id}`} className="font-medium text-emerald-800 hover:underline">
+          Open invoice
+        </Link>
+      </div>
+    );
+  return (
+    <div className="rounded-xl bg-ivory px-4 py-3 text-sm ring-1 ring-ink-100">
+      <div className="flex items-center gap-3">
+        <FileText className="size-4 text-ink-500" />
+        <span className="flex-1 text-ink-700">No invoice yet</span>
+        {!open && (
+          <button type="button" className="btn-secondary h-9" onClick={() => setOpen(true)}>
+            Create invoice
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+          <Field label="Customer's state" hint="Empty: same as your company (CGST + SGST)">
+            <input
+              className="input"
+              placeholder="e.g. Maharashtra"
+              value={placeOfSupply}
+              onChange={(e) => setPlaceOfSupply(e.target.value)}
+            />
+          </Field>
+          <Field label="Customer GSTIN (optional)">
+            <input
+              className="input font-mono uppercase"
+              maxLength={15}
+              value={gstin}
+              onChange={(e) => setGstin(e.target.value)}
+            />
+          </Field>
+          <button
+            type="button"
+            className="btn-gold h-11 sm:mt-[1.625rem]"
+            disabled={create.isPending}
+            onClick={() => create.mutate()}
+          >
+            {create.isPending ? <Spinner /> : <FileText className="size-4" />} Raise invoice
+          </button>
+          <div className="sm:col-span-3">
+            <ErrorText error={create.error} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function NewOrderDrawer({
   open,

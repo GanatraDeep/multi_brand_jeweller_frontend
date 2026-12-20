@@ -669,6 +669,8 @@ export interface ProductImportRow {
   prices: { storefront: string; price: number; discountPercent: number }[];
   errors: string[];
   warnings: string[];
+  /** A product with this name already exists in this category. */
+  exists?: boolean;
 }
 
 export interface ProductImportPreview {
@@ -677,6 +679,8 @@ export interface ProductImportPreview {
   storefrontColumns: string[];
   total: number;
   valid: number;
+  /** Ready rows whose product already exists. */
+  existing: number;
   rows: ProductImportRow[];
 }
 
@@ -684,7 +688,26 @@ export interface ProductImportResult {
   created: { row: number; id: string; sku: string; name: string; warnings: string[] }[];
   failed: { row: number; name?: string; error: string }[];
   skipped: number;
+  existing: number;
+  sentForApproval?: number;
   columnsMissing: string[];
+}
+
+/** A product import running on the server; poll it until status is no longer running. */
+export interface ImportJob {
+  id: string;
+  filename?: string;
+  status: 'running' | 'done' | 'failed';
+  total: number;
+  processed: number;
+  createdCount: number;
+  failedCount: number;
+  imagesDone: number;
+  imagesTotal: number;
+  startedAt: string;
+  finishedAt?: string;
+  error?: string;
+  result?: ProductImportResult;
 }
 
 export interface PurchaseLinePreview {

@@ -71,7 +71,7 @@ import type {
   Role,
   RoleInput,
   ProductImportPreview,
-  ProductImportResult,
+  ImportJob,
   PurchaseLinesPreview,
   StockList,
   StoredImage,
@@ -323,10 +323,14 @@ export function createApiClient(opts: ClientOptions) {
       productTemplate: () => download('/admin/import/products/template'),
       previewProducts: (file: Blob, filename: string) =>
         request<ProductImportPreview>('POST', '/admin/import/products/preview', fileForm(file, filename)),
-      importProducts: (file: Blob, filename: string, downloadImages: boolean) =>
-        request<ProductImportResult>('POST', '/admin/import/products', fileForm(file, filename), {
+      /** Starts the import on the server and returns at once; follow it with importJob. */
+      importProducts: (file: Blob, filename: string, downloadImages: boolean, skipExisting = true) =>
+        request<ImportJob>('POST', '/admin/import/products', fileForm(file, filename), {
           downloadImages,
+          skipExisting,
         }),
+      importJob: (id: string) => request<ImportJob>('GET', `/admin/import/jobs/${id}`),
+      importJobs: () => request<ImportJob[]>('GET', '/admin/import/jobs'),
       categoryTemplate: () => download('/admin/import/categories/template'),
       previewCategories: (file: Blob, filename: string) =>
         request<CategoryImportPreview>('POST', '/admin/import/categories/preview', fileForm(file, filename)),

@@ -71,6 +71,21 @@ details > summary::-webkit-details-marker {
 .prose-store a {
   @apply text-brand underline underline-offset-2;
 }
+.prose-store ol {
+  @apply mb-4 list-decimal space-y-1 pl-5;
+}
+.prose-store blockquote {
+  @apply my-6 border-l-2 border-brand pl-5 font-display text-xl italic opacity-90;
+}
+.prose-store figure {
+  @apply my-8;
+}
+.prose-store figure img {
+  @apply w-full rounded-store object-cover;
+}
+.prose-store figcaption {
+  @apply mt-2 text-center text-sm opacity-60;
+}
 
 @keyframes fadein {
   from {

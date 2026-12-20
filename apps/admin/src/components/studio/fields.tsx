@@ -208,7 +208,6 @@ export function ListEditor<T>({
   return (
     <div className="space-y-3">
       {items.map((item, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: list rows have no id
         <div key={i} className="rounded-xl border border-ink-200/80 bg-ink-50/40 p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold text-ink-500">{title ? title(item, i) : `#${i + 1}`}</span>

@@ -10,7 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, FilePlus2, Globe, Save, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
   Area,
@@ -23,16 +23,18 @@ import {
   Switch,
   Text,
 } from '../components/studio/fields';
+import { BlogTab } from '../components/studio/BlogTab';
 import { SectionsEditor } from '../components/studio/SectionsEditor';
 import { Badge, Card, cx, ErrorText, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
 
-type Tab = 'look' | 'home' | 'pages' | 'menus' | 'filters' | 'contact';
+type Tab = 'look' | 'home' | 'pages' | 'blog' | 'menus' | 'filters' | 'contact';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'look', label: 'Look' },
   { value: 'home', label: 'Home page' },
   { value: 'pages', label: 'Pages' },
+  { value: 'blog', label: 'Blog' },
   { value: 'menus', label: 'Menus' },
   { value: 'filters', label: 'Shop filters' },
   { value: 'contact', label: 'Contact & SEO' },
@@ -55,7 +57,9 @@ export function StorefrontStudioPage() {
   const { storefronts, me } = useSession();
   const sf = storefronts.find((s) => s.id === id);
   const qc = useQueryClient();
-  const [tab, setTab] = useState<Tab>('look');
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.find((t) => t.value === params.get('tab'))?.value ?? 'look';
+  const setTab = (t: Tab) => setParams(t === 'look' ? {} : { tab: t }, { replace: true });
 
   const designQ = useQuery({
     queryKey: ['studio-design', id],
@@ -123,6 +127,7 @@ export function StorefrontStudioPage() {
       <datalist id={LINKS_ID}>
         <option value="/">Home</option>
         <option value="/shop">Shop all</option>
+        <option value="/blog">Blog</option>
         {categories.map((c) => (
           <option key={c.slug} value={`/shop/${c.slug}`}>
             {c.name}
@@ -160,6 +165,7 @@ export function StorefrontStudioPage() {
       {design && tab === 'menus' && <MenusTab d={design} set={set} />}
       {design && tab === 'filters' && <FiltersTab d={design} set={set} categories={categories} />}
       {design && tab === 'contact' && <ContactTab d={design} set={set} />}
+      {tab === 'blog' && <BlogTab storefrontId={sf.id} siteUrl={url} />}
       {(tab === 'home' || tab === 'pages') &&
         (pagesQ.data ? (
           <PagesTab storefrontId={sf.id} pages={pagesQ.data} homeOnly={tab === 'home'} ctx={ctx} siteUrl={url} />

@@ -108,6 +108,7 @@ export type StoreSection = SectionBase &
     | { type: 'testimonials'; title?: string; items: { quote: string; name: string; place?: string }[] }
     | { type: 'faq'; title?: string; items: { q: string; a: string }[] }
     | { type: 'contact'; title?: string; text?: string; showMap?: boolean; mapQuery?: string }
+    | { type: 'posts'; title?: string; tag?: string; limit: number }
   );
 export type StoreSectionType = StoreSection['type'];
 
@@ -135,4 +136,52 @@ export interface PublicStorePage {
   title: string;
   seo: StorePageSeo;
   sections: StoreSection[];
+}
+
+/* ---------- Blog ---------- */
+
+export interface BlogPost {
+  id: string;
+  storefrontId: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  coverUrl: string | null;
+  body: string;
+  tags: string[];
+  author: string;
+  productSkus: string[];
+  seo: StorePageSeo;
+  isPublished: boolean;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A post in the admin list (without its body). */
+export type BlogPostSummary = Omit<BlogPost, 'body'>;
+
+export type BlogPostInput = Pick<
+  BlogPost,
+  'title' | 'slug' | 'excerpt' | 'coverUrl' | 'body' | 'tags' | 'author' | 'productSkus' | 'seo' | 'isPublished'
+> & { publishedAt?: string | null };
+
+/** A post card on the website. */
+export type PublicPostCard = Pick<BlogPost, 'slug' | 'title' | 'excerpt' | 'coverUrl' | 'tags' | 'author'> & {
+  publishedAt: string;
+};
+
+export interface PublicBlogList {
+  items: PublicPostCard[];
+  total: number;
+  page: number;
+  pageSize: number;
+  tags: { name: string; count: number }[];
+}
+
+export interface PublicBlogPost extends PublicPostCard {
+  body: string;
+  productSkus: string[];
+  seo: StorePageSeo;
+  related: PublicPostCard[];
 }

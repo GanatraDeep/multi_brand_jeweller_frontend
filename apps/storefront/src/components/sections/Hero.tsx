@@ -50,7 +50,6 @@ export function Hero({
           const align = s.align ?? 'left';
           return (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: slides have no id
               key={i}
               className={`relative flex w-full shrink-0 snap-start items-center overflow-hidden bg-brand-deep text-white ${HEIGHT[height]}`}
             >
@@ -96,7 +95,6 @@ export function Hero({
         <div className="absolute inset-x-0 bottom-5 flex justify-center gap-2">
           {slides.map((_, i) => (
             <button
-              // biome-ignore lint/suspicious/noArrayIndexKey: slides have no id
               key={i}
               type="button"
               aria-label={`Slide ${i + 1}`}

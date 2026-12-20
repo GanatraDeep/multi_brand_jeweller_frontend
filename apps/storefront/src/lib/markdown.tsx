@@ -27,7 +27,8 @@ function inline(text: string, key: string): ReactNode[] {
 
 /**
  * The small text format the studio offers: blank lines split paragraphs, "## " and "### " start headings,
- * lines starting "- " make a list. No HTML is ever rendered from owner text.
+ * lines starting "- " (or "1. ") make a list, "> " a quote, and a line like ![caption](image link) a picture.
+ * No HTML is ever rendered from owner text.
  */
 export function Markdown({ text }: { text: string }) {
   const blocks = text.replace(/\r/g, '').split(/\n{2,}/);
@@ -40,18 +41,37 @@ export function Markdown({ text }: { text: string }) {
           return (
             <ul key={key}>
               {lines.map((l, j) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: static text
                 <li key={j}>{inline(l.trim().slice(2), `${key}-${j}`)}</li>
               ))}
             </ul>
           );
+        }
+        const img = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(b.trim());
+        if (img) {
+          return (
+            <figure key={key}>
+              <img src={img[2]} alt={img[1]} loading="lazy" />
+              {img[1] && <figcaption>{img[1]}</figcaption>}
+            </figure>
+          );
+        }
+        if (lines.every((l) => /^\d+[.)] /.test(l.trim()))) {
+          return (
+            <ol key={key}>
+              {lines.map((l, j) => (
+                <li key={j}>{inline(l.trim().replace(/^\d+[.)] /, ''), `${key}-${j}`)}</li>
+              ))}
+            </ol>
+          );
+        }
+        if (lines.every((l) => l.startsWith('>'))) {
+          return <blockquote key={key}>{inline(lines.map((l) => l.replace(/^>\s?/, '')).join(' '), key)}</blockquote>;
         }
         if (b.startsWith('### ')) return <h3 key={key}>{inline(b.slice(4), key)}</h3>;
         if (b.startsWith('## ')) return <h2 key={key}>{inline(b.slice(3), key)}</h2>;
         return (
           <p key={key}>
             {lines.map((l, j) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static text
               <span key={j}>
                 {j > 0 && <br />}
                 {inline(l, `${key}-${j}`)}

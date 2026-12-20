@@ -1,4 +1,14 @@
-import type { PublicStorePage, StoreDesign, StorePage, StorePageInput } from './design';
+import type {
+  BlogPost,
+  BlogPostInput,
+  BlogPostSummary,
+  PublicBlogList,
+  PublicBlogPost,
+  PublicStorePage,
+  StoreDesign,
+  StorePage,
+  StorePageInput,
+} from './design';
 import type {
   MailAccount,
   MailAccountInput,
@@ -340,6 +350,16 @@ export function createApiClient(opts: ClientOptions) {
       updatePage: (id: string, pageId: string, body: Partial<StorePageInput>) =>
         request<StorePage>('PATCH', `/admin/storefronts/${id}/pages/${pageId}`, body),
       removePage: (id: string, pageId: string) => request<void>('DELETE', `/admin/storefronts/${id}/pages/${pageId}`),
+      posts: (
+        id: string,
+        q: { search?: string; status?: 'all' | 'published' | 'draft'; page?: number; pageSize?: number } = {},
+      ) => request<Paged<BlogPostSummary>>('GET', `/admin/storefronts/${id}/posts`, undefined, q),
+      post: (id: string, postId: string) => request<BlogPost>('GET', `/admin/storefronts/${id}/posts/${postId}`),
+      createPost: (id: string, body: BlogPostInput) =>
+        request<BlogPost>('POST', `/admin/storefronts/${id}/posts`, body),
+      updatePost: (id: string, postId: string, body: Partial<BlogPostInput>) =>
+        request<BlogPost>('PATCH', `/admin/storefronts/${id}/posts/${postId}`, body),
+      removePost: (id: string, postId: string) => request<void>('DELETE', `/admin/storefronts/${id}/posts/${postId}`),
     },
     categories: {
       list: () => request<Category[]>('GET', '/admin/categories'),
@@ -462,6 +482,9 @@ export function createApiClient(opts: ClientOptions) {
       ) => request<Paged<StoreProduct>>('GET', '/store/products', undefined, q),
       page: (slug: string) => request<PublicStorePage>('GET', `/store/pages/${encodeURIComponent(slug)}`),
       product: (sku: string) => request<StoreProduct>('GET', `/store/products/${encodeURIComponent(sku)}`),
+      blog: (q: { tag?: string; page?: number; pageSize?: number } = {}) =>
+        request<PublicBlogList>('GET', '/store/blog', undefined, q),
+      post: (slug: string) => request<PublicBlogPost>('GET', `/store/blog/${encodeURIComponent(slug)}`),
     },
   };
 }

@@ -1,5 +1,6 @@
 import type { StoreConfig, StoreSection } from '@jeweller/api';
 import Link from 'next/link';
+import { PostCard } from '@/components/PostCard';
 import { ProductCard } from '@/components/ProductCard';
 import { SmartLink } from '@/components/SmartLink';
 import { Markdown } from '@/lib/markdown';
@@ -234,12 +235,10 @@ function Gallery({ s }: { s: Of<'gallery'> }) {
             </figure>
           );
           return img.link ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: images have no id
             <SmartLink key={i} href={img.link}>
               {pic}
             </SmartLink>
           ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: images have no id
             <div key={i}>{pic}</div>
           );
         })}
@@ -333,6 +332,29 @@ function Contact({ s, config }: { s: Of<'contact'>; config: StoreConfig }) {
   );
 }
 
+async function Posts({ s }: { s: Of<'posts'> }) {
+  const blog = await (await getStoreApi()).store.blog({ tag: s.tag || undefined, pageSize: s.limit ?? 3 });
+  if (!blog.items.length) return null;
+  return (
+    <section className={wrap}>
+      <div className="flex items-end justify-between gap-4">
+        <Title>{s.title}</Title>
+        <Link
+          href={s.tag ? `/blog?tag=${encodeURIComponent(s.tag)}` : '/blog'}
+          className="text-sm font-medium text-brand hover:underline"
+        >
+          All stories →
+        </Link>
+      </div>
+      <div className="mt-8 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        {blog.items.map((p) => (
+          <PostCard key={p.slug} post={p} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Renders a page's sections in order. Unknown or empty sections are skipped. */
 export function Sections({ sections, config }: { sections: StoreSection[]; config: StoreConfig }) {
   return (
@@ -361,6 +383,8 @@ export function Sections({ sections, config }: { sections: StoreSection[]; confi
             return <Faq key={s.id} s={s} />;
           case 'contact':
             return <Contact key={s.id} s={s} config={config} />;
+          case 'posts':
+            return <Posts key={s.id} s={s} />;
           default:
             return null;
         }

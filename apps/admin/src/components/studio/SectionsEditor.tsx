@@ -14,6 +14,7 @@ import {
   LayoutTemplate,
   type LucideIcon,
   MapPin,
+  Newspaper,
   MessageSquareQuote,
   Plus,
   Sparkles,
@@ -148,6 +149,13 @@ export const SECTION_TYPES: {
     note: 'Phone, WhatsApp, email and address from Contact settings',
     icon: MapPin,
     make: () => ({ id: uid(), type: 'contact', title: 'Contact us', showMap: false }),
+  },
+  {
+    type: 'posts',
+    label: 'Latest blog posts',
+    note: 'The newest stories from the Blog tab',
+    icon: Newspaper,
+    make: () => ({ id: uid(), type: 'posts', title: 'From the journal', limit: 3 }),
   },
 ];
 const META = new Map(SECTION_TYPES.map((t) => [t.type, t]));
@@ -778,6 +786,28 @@ function SectionFields({ s, set, ctx }: { s: StoreSection; set: (s: StoreSection
             />
           )}
         </>
+      );
+    }
+    case 'posts': {
+      const c = s as Of<'posts'>;
+      return (
+        <Grid>
+          <Text label="Title" value={c.title} onChange={(title) => up<Of<'posts'>>({ title })} max={80} />
+          <Text
+            label="Only posts tagged (optional)"
+            hint="e.g. Gifting. Empty shows the latest posts."
+            value={c.tag}
+            onChange={(tag) => up<Of<'posts'>>({ tag })}
+            max={40}
+          />
+          <NumberField
+            label="How many"
+            min={1}
+            max={12}
+            value={c.limit}
+            onChange={(limit) => up<Of<'posts'>>({ limit: limit ?? 3 })}
+          />
+        </Grid>
       );
     }
   }

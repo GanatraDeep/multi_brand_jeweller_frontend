@@ -6,6 +6,13 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
+import {
+  type DesignDraft,
+  designsTotal,
+  emptyDesign,
+  NewDesignLines,
+  toNewProductLines,
+} from '../components/NewDesignLines';
 import { RowIssues, SheetDrop, TemplateButton } from '../components/SheetImport';
 import { Badge, Card, Drawer, EmptyState, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
@@ -279,7 +286,9 @@ function NewPurchaseDrawer({
   onCreated: (id: string) => void;
 }) {
   const qc = useQueryClient();
-  const { companies } = useSession();
+  const { companies, storefronts } = useSession();
+  const categories = useQuery({ queryKey: ['categories'], queryFn: api.categories.list, enabled: open });
+  const [designs, setDesigns] = useState<DesignDraft[]>([]);
   const products = useQuery({
     queryKey: ['products', 'all-for-lines'],
     queryFn: () => api.products.list({ pageSize: 200 }),
@@ -301,16 +310,27 @@ function NewPurchaseDrawer({
         companyId: companyId || undefined,
         supplierName: supplierName || undefined,
         purchaseDate: new Date(purchaseDate).toISOString(),
-        items: lines.map((l) => ({ sku: l.sku, quantity: Number(l.quantity), unitCost: Number(l.price) })),
+        items: [
+          ...lines
+            .filter((l) => l.sku.trim())
+            .map((l) => ({ sku: l.sku, quantity: Number(l.quantity), unitCost: Number(l.price) })),
+          ...toNewProductLines(designs, categories.data ?? [], storefronts),
+        ],
         amountPaid: Number(amountPaid || 0),
         paymentMethod,
         notes: notes || undefined,
       }),
     onSuccess: (p) => {
-      toast.success(`Purchase ${p.number} saved; stock updated`);
-      for (const key of ['purchases', 'stock', 'products', 'dashboard']) void qc.invalidateQueries({ queryKey: [key] });
+      toast.success(
+        designs.length
+          ? `Purchase ${p.number} saved; ${designs.length} new product${designs.length === 1 ? '' : 's'} added to the catalogue`
+          : `Purchase ${p.number} saved; stock updated`,
+      );
+      for (const key of ['purchases', 'stock', 'products', 'dashboard', 'categories'])
+        void qc.invalidateQueries({ queryKey: [key] });
       setSupplierName('');
       setLines([emptyLine()]);
+      setDesigns([]);
       setAmountPaid('');
       setNotes('');
       onClose();
@@ -382,13 +402,39 @@ function NewPurchaseDrawer({
           </div>
           {importing && (
             <LinesImport
-              onAdd={(added) => {
-                setLines((cur) => [...cur.filter((l) => l.sku.trim()), ...added]);
+              onAdd={(added, newDesigns) => {
+                setLines((cur) => {
+                  const kept = [...cur.filter((l) => l.sku.trim()), ...added];
+                  return kept.length ? kept : [emptyLine()];
+                });
+                setDesigns((cur) => [...cur, ...newDesigns]);
                 setImporting(false);
               }}
             />
           )}
-          <LineItems lines={lines} onChange={setLines} index={index} priceLabel="Cost / pc" priceRequired />
+          <LineItems
+            lines={lines}
+            onChange={setLines}
+            index={index}
+            priceLabel="Cost / pc"
+            priceRequired
+            optional={designs.length > 0}
+          />
+        </div>
+        <div>
+          <p className="label">New designs</p>
+          <NewDesignLines designs={designs} onChange={setDesigns} categories={categories.data ?? []} />
+          {designs.length > 0 && (
+            <p className="mt-2 text-right text-sm text-ink-500">
+              Bill total{' '}
+              <span className="ml-1 font-display text-xl text-ink-950">
+                {formatInr(
+                  lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.price || 0), 0) +
+                    designsTotal(designs, categories.data ?? []),
+                )}
+              </span>
+            </p>
+          )}
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Amount paid (₹)">
@@ -425,7 +471,7 @@ function NewPurchaseDrawer({
 }
 
 /** Reads SKU, quantity and unit cost from a sheet and hands the checked lines to the purchase form. */
-function LinesImport({ onAdd }: { onAdd: (lines: Line[]) => void }) {
+function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[]) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PurchaseLinesPreview | null>(null);
   const check = useMutation({
@@ -434,13 +480,35 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[]) => void }) {
   });
   const valid = preview?.lines.filter((l) => !l.errors.length) ?? [];
   const add = () => {
+    // Rows naming the same new product (and category) become one design with a variation per row.
+    const designs = new Map<string, DesignDraft>();
+    for (const l of valid) {
+      if (!l.newProduct) continue;
+      const k = `${l.newProduct.name.toLowerCase()}|${l.newProduct.categoryId}`;
+      const d = designs.get(k) ?? {
+        ...emptyDesign(l.newProduct.categoryId),
+        name: l.newProduct.name,
+        cost: String(l.unitCost ?? ''),
+        fixed: [],
+      };
+      const attrs = l.newProduct.attributes;
+      const hasAttrs = Object.keys(attrs).length > 0;
+      if (hasAttrs) d.fixed = [...(d.fixed ?? []), attrs];
+      const qk = hasAttrs ? JSON.stringify(attrs) : '';
+      d.qty = { ...d.qty, [qk]: String(Number(d.qty[qk] || 0) + (l.quantity ?? 0)) };
+      designs.set(k, d);
+    }
+    const drafts = [...designs.values()].map((d) => (d.fixed?.length ? d : { ...d, fixed: undefined }));
     onAdd(
-      valid.map((l) => ({
-        ...emptyLine(),
-        sku: l.sku!,
-        quantity: String(l.quantity),
-        price: String(l.unitCost ?? ''),
-      })),
+      valid
+        .filter((l) => !l.newProduct)
+        .map((l) => ({
+          ...emptyLine(),
+          sku: l.sku!,
+          quantity: String(l.quantity),
+          price: String(l.unitCost ?? ''),
+        })),
+      drafts,
     );
     toast.success(`${valid.length} lines added from ${file?.name}`);
   };
@@ -448,7 +516,8 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[]) => void }) {
     <div className="mb-3 rounded-2xl bg-white p-4 ring-1 ring-gold-100">
       <div className="flex flex-wrap items-center gap-2">
         <p className="flex-1 text-sm text-ink-600">
-          Columns: SKU, Quantity, Unit cost (optional, defaults to the product's cost).
+          Columns: SKU, Quantity, Unit cost. For a design you don't have yet, leave SKU empty and fill New product name,
+          Category and Variation.
         </p>
         <TemplateButton
           fetch={api.imports.purchaseTemplate}
@@ -493,7 +562,11 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[]) => void }) {
                     <td className="text-ink-400 tabular-nums">{l.row}</td>
                     <td>
                       <p className="font-medium">{l.name ?? '—'}</p>
-                      <p className="font-mono text-xs text-ink-400">{l.sku}</p>
+                      {l.newProduct ? (
+                        <Badge tone="gold">New in {l.newProduct.categoryName}</Badge>
+                      ) : (
+                        <p className="font-mono text-xs text-ink-400">{l.sku}</p>
+                      )}
                     </td>
                     <td className="text-right tabular-nums">{l.quantity ?? '—'}</td>
                     <td className="text-right tabular-nums">

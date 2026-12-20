@@ -20,11 +20,14 @@
 
   --color-gold-50: #fbf6ec;
   --color-gold-100: #f4e8cf;
+  --color-gold-200: #e9d5aa;
   --color-gold-300: #dcc08a;
   --color-gold-400: #c9a45f;
   --color-gold-500: #b08a45;
   --color-gold-600: #8f6d31;
   --color-gold-700: #6f5425;
+  --color-gold-800: #57411d;
+  --color-gold-900: #3f2f15;
 
   --shadow-card: 0 1px 2px rgb(28 24 20 / 0.04), 0 4px 16px -4px rgb(28 24 20 / 0.06);
   --shadow-pop: 0 12px 40px -8px rgb(28 24 20 / 0.25);

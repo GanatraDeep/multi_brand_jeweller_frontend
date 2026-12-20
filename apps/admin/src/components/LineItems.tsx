@@ -51,6 +51,7 @@ export function LineItems({
   index,
   priceLabel,
   priceRequired,
+  optional,
   showStock,
 }: {
   lines: Line[];
@@ -58,6 +59,8 @@ export function LineItems({
   index: Map<string, SkuInfo>;
   priceLabel: string;
   priceRequired: boolean;
+  /** Blank lines may be left empty (they are dropped on save), e.g. when the purchase only has new designs. */
+  optional?: boolean;
   showStock?: boolean;
 }) {
   const update = (key: number, patch: Partial<Line>) =>
@@ -131,7 +134,7 @@ export function LineItems({
                   className="input font-mono uppercase"
                   placeholder="SKU e.g. RG001"
                   list="sku-options"
-                  required
+                  required={!optional || !!l.sku}
                   value={l.sku}
                   onChange={(e) => update(l.key, { sku: e.target.value.toUpperCase().trim() })}
                   onKeyDown={blockEnter}
@@ -152,7 +155,7 @@ export function LineItems({
                   step="0.01"
                   aria-label={priceLabel}
                   placeholder={info?.listPrice !== undefined ? String(info.listPrice) : '₹ price'}
-                  required={priceRequired && info?.listPrice === undefined}
+                  required={priceRequired && info?.listPrice === undefined && (!optional || !!l.sku)}
                   value={l.price}
                   onChange={(e) => update(l.key, { price: e.target.value })}
                 />

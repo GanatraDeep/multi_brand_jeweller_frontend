@@ -42,6 +42,7 @@ export function NewProductPage() {
   const [custom, setCustom] = useState<Record<string, string>>({});
   const [listings, setListings] = useState<Record<string, ListingDraft>>({});
   const [trackStock, setTrackStock] = useState(true);
+  const [opening, setOpening] = useState<Record<string, string>>({});
   const [stockByVariantOverride, setStockByVariantOverride] = useState<boolean | null>(null);
 
   const category = categories.data?.find((c) => c.id === categoryId);
@@ -83,6 +84,11 @@ export function NewProductPage() {
         variants,
         stockByVariant,
         trackStock,
+        openingStock: !trackStock
+          ? undefined
+          : stockByVariant && variants.length
+            ? variants.map((v) => Number(opening[JSON.stringify(v)] || 0))
+            : [Number(opening[''] || 0)],
         listings: listingInputs,
       });
     },
@@ -265,6 +271,46 @@ export function NewProductPage() {
                       : undefined
                   }
                 />
+              )}
+              {trackStock && (
+                <div className="rounded-xl bg-ivory p-3">
+                  <p className="text-sm font-medium text-ink-900">Opening stock</p>
+                  <p className="mb-2 text-xs text-ink-500">
+                    Pieces you already have. For stock you're buying now, record a purchase instead; it can add new
+                    designs too.
+                  </p>
+                  {stockByVariant && variants.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {variants.map((v) => {
+                        const k = JSON.stringify(v);
+                        const label = Object.values(v).join(' / ');
+                        return (
+                          <label key={k} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-xs">
+                            <span className="min-w-0 flex-1 truncate">{label}</span>
+                            <input
+                              className="input h-8 w-16 px-2 text-right text-xs"
+                              type="number"
+                              min="0"
+                              aria-label={`Opening stock of ${label}`}
+                              value={opening[k] ?? ''}
+                              onChange={(e) => setOpening((o) => ({ ...o, [k]: e.target.value }))}
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <input
+                      className="input w-40"
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      aria-label="Opening stock"
+                      value={opening[''] ?? ''}
+                      onChange={(e) => setOpening((o) => ({ ...o, '': e.target.value }))}
+                    />
+                  )}
+                </div>
               )}
             </div>
           </Card>

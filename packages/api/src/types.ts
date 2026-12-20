@@ -167,6 +167,8 @@ export interface ProductInput {
   stockByVariant?: boolean;
   trackStock?: boolean;
   listings?: ListingInput[];
+  /** Stock already on hand: one number per variant in `variants` order, or one number for a single SKU. */
+  openingStock?: number[];
 }
 
 export type ProductBulkAction = 'delete' | 'archive' | 'activate' | 'draft' | 'trackStock' | 'untrackStock';
@@ -259,10 +261,18 @@ export interface PurchaseInput {
   supplierId?: string;
   supplierName?: string;
   purchaseDate?: string;
-  items: { sku: string; quantity: number; unitCost: number }[];
+  /** Existing SKUs, or new designs that are created with the purchase. */
+  items: ({ sku: string; quantity: number; unitCost: number } | NewProductLine)[];
   amountPaid?: number;
   paymentMethod?: PaymentMethod;
   notes?: string;
+}
+
+/** A design bought for the first time. `quantities` follows `newProduct.variants` (one number for a single SKU). */
+export interface NewProductLine {
+  newProduct: Omit<ProductInput, 'costPrice' | 'openingStock'>;
+  unitCost: number;
+  quantities: number[];
 }
 
 export interface Purchase {
@@ -431,6 +441,7 @@ export interface PurchaseLinePreview {
   name?: string;
   quantity?: number;
   unitCost?: number;
+  newProduct?: { name: string; categoryId: string; categoryName: string; attributes: Record<string, string> };
   errors: string[];
   warnings: string[];
 }

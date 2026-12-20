@@ -1,7 +1,7 @@
-import type { LabelConfig, LabelField, LabelTemplate } from '@jeweller/api';
+import type { LabelConfig, LabelField, LabelItemsQuery, LabelTemplate } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Bold, Copy, Printer, ScanBarcode, Star, Trash2 } from 'lucide-react';
-import { type KeyboardEvent, useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Bold, Copy, ListPlus, Printer, ScanBarcode, Star, Trash2 } from 'lucide-react';
+import { type KeyboardEvent, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
@@ -20,7 +20,7 @@ import {
   Thumb,
 } from '../components/ui';
 import { api } from '../lib/api';
-import { FIELD_LABELS, type LabelItem, labelIndex, SAMPLE_ITEM, SIZE_PRESETS, withAllFields } from '../lib/labels';
+import { FIELD_LABELS, type LabelItem, SAMPLE_ITEM, SIZE_PRESETS, toLabelItem, withAllFields } from '../lib/labels';
 import { normaliseCode } from '../lib/scan';
 import { useSession } from '../lib/session';
 
@@ -29,17 +29,31 @@ export interface PrintRequest {
 }
 
 type Tab = 'print' | 'design';
+interface Line {
+  item: LabelItem;
+  copies: number;
+}
+/** Rows shown in the list; the rest are still printed. */
+const SHOWN = 100;
 
 export function LabelsPage() {
   const location = useLocation();
   const initial = (location.state as PrintRequest | null)?.items ?? [];
   const [tab, setTab] = useState<Tab>('print');
+  const [lines, setLines] = useState<Line[]>([]);
   const templates = useQuery({ queryKey: ['label-templates'], queryFn: api.labelTemplates.list });
-  const products = useQuery({
-    queryKey: ['products', 'all-for-lines'],
-    queryFn: () => api.products.list({ pageSize: 200 }),
+  // Items sent from Inventory, a product or a purchase.
+  const sent = useQuery({
+    queryKey: ['label-items', 'sent', initial],
+    queryFn: () => api.labels.items({ codes: initial.map((i) => i.sku).join(',') }),
+    enabled: initial.length > 0,
+    staleTime: Number.POSITIVE_INFINITY,
   });
-  const index = useMemo(() => labelIndex(products.data?.items), [products.data]);
+  useEffect(() => {
+    if (!sent.data) return;
+    const copies = new Map(initial.map((i) => [i.sku, i.copies]));
+    setLines(sent.data.items.map((d) => ({ item: toLabelItem(d), copies: copies.get(d.sku) ?? 1 })));
+  }, [sent.data]);
 
   return (
     <>
@@ -57,17 +71,14 @@ export function LabelsPage() {
           />
         }
       />
-      {templates.isPending || products.isPending ? (
+      {templates.isPending || (initial.length > 0 && sent.isPending) ? (
         <Skeleton className="h-96 w-full" />
       ) : !templates.data?.length ? (
         <ErrorText error={templates.error ?? 'No label templates'} />
       ) : tab === 'print' ? (
-        <PrintTab templates={templates.data} index={index} initial={initial} onDesign={() => setTab('design')} />
+        <PrintTab templates={templates.data} lines={lines} setLines={setLines} onDesign={() => setTab('design')} />
       ) : (
-        <DesignTab
-          templates={templates.data}
-          sample={index.get(initial[0]?.sku ?? '') ?? index.values().next().value ?? SAMPLE_ITEM}
-        />
+        <DesignTab templates={templates.data} sample={lines[0]?.item ?? SAMPLE_ITEM} />
       )}
     </>
   );
@@ -75,49 +86,73 @@ export function LabelsPage() {
 
 // ── Print ──
 
+/** Adds lines, adding copies to SKUs already in the list. */
+function merge(cur: Line[], add: Line[]) {
+  const at = new Map(cur.map((l, i) => [l.item.sku, i]));
+  const next = [...cur];
+  for (const l of add) {
+    const i = at.get(l.item.sku);
+    if (i === undefined) {
+      at.set(l.item.sku, next.length);
+      next.push(l);
+    } else next[i] = { ...next[i], copies: next[i].copies + l.copies };
+  }
+  return next;
+}
+
 function PrintTab({
   templates,
-  index,
-  initial,
+  lines,
+  setLines,
   onDesign,
 }: {
   templates: LabelTemplate[];
-  index: Map<string, LabelItem>;
-  initial: PrintRequest['items'];
+  lines: Line[];
+  setLines: React.Dispatch<React.SetStateAction<Line[]>>;
   onDesign: () => void;
 }) {
   const { storefronts } = useSession();
   const [templateId, setTemplateId] = useState(templates[0].id);
   const template = templates.find((t) => t.id === templateId) ?? templates[0];
   const [priceBrand, setPriceBrand] = useState<string | null | undefined>(undefined);
-  const [items, setItems] = useState(initial.filter((i) => index.has(i.sku)));
   const [scan, setScan] = useState('');
+  const [looking, setLooking] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const config: LabelConfig = {
     ...template.config,
     priceStorefrontId: priceBrand === undefined ? template.config.priceStorefrontId : priceBrand,
   };
   const brandName = storefronts.find((s) => s.id === config.priceStorefrontId)?.name;
-  const total = items.reduce((s, i) => s + i.copies, 0);
+  const total = lines.reduce((s, l) => s + l.copies, 0);
 
-  const add = (sku: string) =>
-    setItems((cur) =>
-      cur.some((i) => i.sku === sku)
-        ? cur.map((i) => (i.sku === sku ? { ...i, copies: i.copies + 1 } : i))
-        : [...cur, { sku, copies: 1 }],
-    );
-
-  const onScanKey = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onScanKey = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    const code = normaliseCode(scan);
+    // Several codes can be pasted at once, separated by spaces or commas.
+    const codes = scan
+      .split(/[\s,]+/)
+      .map(normaliseCode)
+      .filter(Boolean);
     setScan('');
-    if (!code) return;
-    // A product SKU (RG001) adds all its sizes; a variant SKU (RG001-02) adds just that one.
-    const matches = index.has(code) ? [code] : [...index.keys()].filter((k) => k.startsWith(`${code}-`));
-    if (!matches.length) toast.error(`No item with code ${code}`);
-    for (const m of matches) add(m);
+    if (!codes.length) return;
+    setLooking(true);
+    try {
+      // A product SKU (RG001) adds all its sizes; a variant SKU (RG001-02) adds just that one.
+      const r = await api.labels.items({ codes: codes.join(',') });
+      if (!r.items.length) toast.error(`No item with code ${codes.join(', ')}`);
+      setLines((cur) =>
+        merge(
+          cur,
+          r.items.map((d) => ({ item: toLabelItem(d), copies: 1 })),
+        ),
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not look that up');
+    } finally {
+      setLooking(false);
+    }
   };
 
   useEffect(() => {
@@ -132,96 +167,109 @@ function PrintTab({
     };
   }, [printing]);
 
+  const shown = showAll ? lines : lines.slice(0, SHOWN);
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_24rem]">
-      <Card
-        title={`Items · ${total} label${total === 1 ? '' : 's'}`}
-        action={
-          items.length > 0 && (
-            <div className="flex gap-3 text-sm">
-              <button
-                type="button"
-                className="font-medium text-gold-600 hover:text-gold-700"
-                onClick={() =>
-                  setItems((cur) => cur.map((i) => ({ ...i, copies: Math.max(1, index.get(i.sku)?.stock ?? 1) })))
-                }
-              >
-                Copies = stock in hand
-              </button>
-              <button type="button" className="text-ink-400 hover:text-red-600" onClick={() => setItems([])}>
-                Clear
-              </button>
-            </div>
-          )
-        }
-      >
-        <div className="relative mb-4">
-          <ScanBarcode className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-gold-600" />
-          <input
-            className="input h-11 pl-11 font-mono"
-            list="label-skus"
-            placeholder="Scan or type a SKU and press Enter (RG001 adds every size)"
-            aria-label="Add item by SKU"
-            value={scan}
-            onChange={(e) => setScan(e.target.value)}
-            onKeyDown={onScanKey}
-          />
-          <datalist id="label-skus">
-            {[...index.values()].map((i) => (
-              <option key={i.sku} value={i.sku}>
-                {i.name} {i.variant}
-              </option>
-            ))}
-          </datalist>
-        </div>
-        {!items.length ? (
-          <EmptyState icon={<Printer className="size-5" />} title="Nothing to print yet">
-            Scan or type SKUs above, or select items on the Inventory page and choose Print labels.
-          </EmptyState>
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {items.map((row) => {
-              const info = index.get(row.sku);
-              if (!info) return null;
-              return (
-                <li key={row.sku} className="flex items-center gap-3 py-2.5">
-                  <Thumb url={info.imageUrl} className="size-10" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {info.name} {info.variant && <span className="text-ink-400">· {info.variant}</span>}
-                    </p>
-                    <p className="font-mono text-xs text-ink-400">
-                      {row.sku} · {info.stock} in stock
-                    </p>
-                  </div>
-                  <input
-                    className="input w-20 text-center"
-                    type="number"
-                    min="1"
-                    aria-label={`Copies of ${row.sku}`}
-                    value={row.copies}
-                    onChange={(e) =>
-                      setItems((cur) =>
-                        cur.map((i) =>
-                          i.sku === row.sku ? { ...i, copies: Math.max(1, Number(e.target.value) || 1) } : i,
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="btn-ghost size-9 px-0 text-ink-400 hover:text-red-600"
-                    aria-label="Remove"
-                    onClick={() => setItems((cur) => cur.filter((i) => i.sku !== row.sku))}
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+      <div className="min-w-0 space-y-4">
+        <BulkAdd onAdd={(add) => setLines((cur) => merge(cur, add))} />
+        <Card
+          title={`To print · ${lines.length.toLocaleString('en-IN')} item${lines.length === 1 ? '' : 's'}, ${total.toLocaleString('en-IN')} label${total === 1 ? '' : 's'}`}
+          action={
+            lines.length > 0 && (
+              <div className="flex gap-3 text-sm">
+                <button
+                  type="button"
+                  className="font-medium text-gold-600 hover:text-gold-700"
+                  onClick={() => setLines((cur) => cur.map((l) => ({ ...l, copies: Math.max(1, l.item.stock) })))}
+                >
+                  Copies = stock in hand
+                </button>
+                <button
+                  type="button"
+                  className="font-medium text-gold-600 hover:text-gold-700"
+                  onClick={() => setLines((cur) => cur.map((l) => ({ ...l, copies: 1 })))}
+                >
+                  1 each
+                </button>
+                <button type="button" className="text-ink-400 hover:text-red-600" onClick={() => setLines([])}>
+                  Clear
+                </button>
+              </div>
+            )
+          }
+        >
+          <div className="relative mb-4">
+            <ScanBarcode className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-gold-600" />
+            <input
+              className="input h-11 pr-10 pl-11 font-mono"
+              placeholder="Scan or type SKUs and press Enter (RG001 adds every size)"
+              aria-label="Add items by SKU"
+              value={scan}
+              onChange={(e) => setScan(e.target.value)}
+              onKeyDown={onScanKey}
+            />
+            {looking && (
+              <span className="absolute top-1/2 right-3 -translate-y-1/2">
+                <Spinner />
+              </span>
+            )}
+          </div>
+          {!lines.length ? (
+            <EmptyState icon={<Printer className="size-5" />} title="Nothing to print yet">
+              Add a whole category, a brand, new arrivals or a SKU range above, or scan SKUs one by one.
+            </EmptyState>
+          ) : (
+            <>
+              <ul className="divide-y divide-ink-100">
+                {shown.map(({ item, copies }) => (
+                  <li key={item.sku} className="flex items-center gap-3 py-2.5">
+                    <Thumb url={item.imageUrl} className="size-10" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {item.name} {item.variant && <span className="text-ink-400">· {item.variant}</span>}
+                      </p>
+                      <p className="font-mono text-xs text-ink-400">
+                        {item.sku} · {item.stock} in stock
+                      </p>
+                    </div>
+                    <input
+                      className="input w-20 text-center"
+                      type="number"
+                      min="1"
+                      aria-label={`Copies of ${item.sku}`}
+                      value={copies}
+                      onChange={(e) =>
+                        setLines((cur) =>
+                          cur.map((l) =>
+                            l.item.sku === item.sku ? { ...l, copies: Math.max(1, Number(e.target.value) || 1) } : l,
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="btn-ghost size-9 px-0 text-ink-400 hover:text-red-600"
+                      aria-label="Remove"
+                      onClick={() => setLines((cur) => cur.filter((l) => l.item.sku !== item.sku))}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {lines.length > SHOWN && !showAll && (
+                <button
+                  type="button"
+                  className="mt-3 w-full rounded-xl bg-ink-50 py-2.5 text-sm font-medium text-ink-600 hover:bg-ink-100"
+                  onClick={() => setShowAll(true)}
+                >
+                  Showing {SHOWN} of {lines.length.toLocaleString('en-IN')} items · all are printed · show all
+                </button>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
 
       <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
         <Card>
@@ -255,7 +303,7 @@ function PrintTab({
                 className="origin-center shadow-card ring-1 ring-ink-200"
                 style={{ zoom: Math.min(2, 300 / (template.config.widthMm * 3.78)) }}
               >
-                <Label config={config} item={index.get(items[0]?.sku ?? '') ?? SAMPLE_ITEM} brandName={brandName} />
+                <Label config={config} item={lines[0]?.item ?? SAMPLE_ITEM} brandName={brandName} />
               </div>
             </div>
             <p className="text-xs text-ink-400">
@@ -266,7 +314,8 @@ function PrintTab({
               </button>
             </p>
             <button type="button" className="btn-gold h-11 w-full" disabled={!total} onClick={() => setPrinting(true)}>
-              <Printer className="size-4" /> Print {total || ''} label{total === 1 ? '' : 's'}
+              <Printer className="size-4" /> Print {total ? total.toLocaleString('en-IN') : ''} label
+              {total === 1 ? '' : 's'}
             </button>
           </div>
         </Card>
@@ -275,10 +324,136 @@ function PrintTab({
         <PrintSheet
           config={config}
           brandName={brandName}
-          labels={items.flatMap((i) => Array.from({ length: i.copies }, () => index.get(i.sku)!))}
+          labels={lines.flatMap((l) => Array.from({ length: l.copies }, () => l.item))}
         />
       )}
     </div>
+  );
+}
+
+type CopiesMode = 'one' | 'stock';
+
+/** Picks many items at once: a category, a brand's products, new arrivals, items in stock or a SKU range. */
+function BulkAdd({ onAdd }: { onAdd: (lines: Line[]) => void }) {
+  const { storefronts } = useSession();
+  const categories = useQuery({ queryKey: ['categories'], queryFn: api.categories.list });
+  const [f, setF] = useState<LabelItemsQuery>({ status: 'ACTIVE', inStock: true });
+  const [copies, setCopies] = useState<CopiesMode>('stock');
+  const [adding, setAdding] = useState(false);
+  const set = (patch: Partial<LabelItemsQuery>) => setF((cur) => ({ ...cur, ...patch }));
+  const clean: LabelItemsQuery = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '' && v !== undefined));
+  const count = useQuery({
+    queryKey: ['label-items', 'count', clean],
+    queryFn: () => api.labels.items({ ...clean, countOnly: true }),
+    placeholderData: (prev) => prev,
+  });
+  const n = count.data?.count ?? 0;
+  const labels = copies === 'one' ? n : (count.data?.stock ?? 0);
+
+  const add = async () => {
+    setAdding(true);
+    try {
+      const r = await api.labels.items(clean);
+      onAdd(
+        r.items
+          .map((d) => ({ item: toLabelItem(d), copies: copies === 'one' ? 1 : Math.max(0, d.stock) }))
+          .filter((l) => l.copies > 0),
+      );
+      toast.success(`Added ${r.items.length.toLocaleString('en-IN')} items`);
+      if (r.truncated) toast.warning('Only the first 10,000 items were added. Narrow the filters to add the rest.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not add the items');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  return (
+    <Card title="Add many at once">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Field label="Category">
+          <select className="input" value={f.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value })}>
+            <option value="">All categories</option>
+            {categories.data?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Sold on">
+          <select
+            className="input"
+            value={f.storefrontId ?? ''}
+            onChange={(e) => set({ storefrontId: e.target.value })}
+          >
+            <option value="">Any brand</option>
+            {storefronts.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Added on or after">
+          <input className="input" type="date" value={f.since ?? ''} onChange={(e) => set({ since: e.target.value })} />
+        </Field>
+        <Field label="SKU from">
+          <input
+            className="input font-mono uppercase placeholder:font-sans placeholder:normal-case"
+            placeholder="e.g. RG001"
+            value={f.skuFrom ?? ''}
+            onChange={(e) => set({ skuFrom: e.target.value.toUpperCase() })}
+          />
+        </Field>
+        <Field label="SKU to">
+          <input
+            className="input font-mono uppercase placeholder:font-sans placeholder:normal-case"
+            placeholder="e.g. RG150"
+            value={f.skuTo ?? ''}
+            onChange={(e) => set({ skuTo: e.target.value.toUpperCase() })}
+          />
+        </Field>
+        <Field label="Status">
+          <select
+            className="input"
+            value={f.status ?? ''}
+            onChange={(e) => set({ status: (e.target.value || undefined) as LabelItemsQuery['status'] })}
+          >
+            <option value="ACTIVE">Active</option>
+            <option value="DRAFT">Draft</option>
+            <option value="ARCHIVED">Archived</option>
+            <option value="">Any status</option>
+          </select>
+        </Field>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-ink-100 pt-4">
+        <label className="flex items-center gap-2 text-sm text-ink-700">
+          <input
+            type="checkbox"
+            checked={!!f.inStock}
+            onChange={(e) => set({ inStock: e.target.checked || undefined })}
+          />
+          Only items in stock
+        </label>
+        <Segmented<CopiesMode>
+          value={copies}
+          onChange={setCopies}
+          options={[
+            { value: 'stock', label: 'A label per piece' },
+            { value: 'one', label: '1 label each' },
+          ]}
+        />
+        <div className="ml-auto flex items-center gap-3">
+          <span className={cx('text-sm tabular-nums text-ink-500', count.isFetching && 'opacity-60')}>
+            {n.toLocaleString('en-IN')} items · {labels.toLocaleString('en-IN')} labels
+          </span>
+          <button type="button" className="btn-gold" disabled={!n || !labels || adding} onClick={add}>
+            {adding ? <Spinner /> : <ListPlus className="size-4" />} Add {n.toLocaleString('en-IN')} items
+          </button>
+        </div>
+      </div>
+    </Card>
   );
 }
 

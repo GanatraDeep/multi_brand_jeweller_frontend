@@ -1072,3 +1072,35 @@ export interface ProfileInput {
   email?: string;
   currentPassword?: string;
 }
+
+/** One SKU to print labels for, as GET /admin/labels/items returns it. */
+export interface LabelItemDto {
+  sku: string;
+  name: string;
+  variant: string;
+  category: string;
+  imageUrl?: string;
+  stock: number;
+  prices: { storefrontId: string; price: number; mrp: number }[];
+}
+
+export interface LabelItemsQuery {
+  codes?: string;
+  categoryId?: string;
+  storefrontId?: string;
+  status?: 'ACTIVE' | 'DRAFT' | 'ARCHIVED';
+  inStock?: boolean;
+  since?: string;
+  skuFrom?: string;
+  skuTo?: string;
+  search?: string;
+  countOnly?: boolean;
+}
+
+export interface LabelItemsResult {
+  count: number;
+  /** Pieces in stock across the matches. */
+  stock: number;
+  items: LabelItemDto[];
+  truncated?: boolean;
+}

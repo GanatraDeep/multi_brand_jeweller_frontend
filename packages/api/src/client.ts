@@ -72,6 +72,8 @@ import type {
   RoleInput,
   ProductImportPreview,
   ImportJob,
+  LabelItemsQuery,
+  LabelItemsResult,
   ProductUpdatePreview,
   PurchaseLinesPreview,
   StockList,
@@ -455,6 +457,10 @@ export function createApiClient(opts: ClientOptions) {
       list: (q: { search?: string; owing?: boolean; page?: number; pageSize?: number } = {}) =>
         request<CustomerList>('GET', '/admin/customers', undefined, q),
       get: (id: string) => request<CustomerDetail>('GET', `/admin/customers/${id}`),
+    },
+    labels: {
+      /** SKUs to print, picked by codes or filters; countOnly gives just the totals. */
+      items: (q: LabelItemsQuery) => request<LabelItemsResult>('GET', '/admin/labels/items', undefined, { ...q }),
     },
     labelTemplates: {
       list: () => request<LabelTemplate[]>('GET', '/admin/label-templates'),

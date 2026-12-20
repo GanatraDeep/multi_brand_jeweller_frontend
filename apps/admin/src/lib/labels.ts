@@ -1,4 +1,4 @@
-import type { LabelConfig, LabelField, LabelFieldKey, Product } from '@jeweller/api';
+import type { LabelConfig, LabelField, LabelFieldKey, LabelItemDto, Product } from '@jeweller/api';
 import { toNumber } from '@jeweller/api';
 
 export const FIELD_LABELS: Record<LabelFieldKey, string> = {
@@ -62,6 +62,10 @@ export function labelIndex(products: Product[] | undefined): Map<string, LabelIt
     }
   }
   return map;
+}
+
+export function toLabelItem(d: LabelItemDto): LabelItem {
+  return { ...d, prices: new Map(d.prices.map((p) => [p.storefrontId, { price: p.price, mrp: p.mrp }])) };
 }
 
 export const SAMPLE_ITEM: LabelItem = {

@@ -5,6 +5,7 @@ import {
   Boxes,
   CheckCircle2,
   FileEdit,
+  FilePen,
   FileSpreadsheet,
   Gem,
   Plus,
@@ -137,6 +138,9 @@ export function ProductsPage() {
             </Link>
             <Link to="/products/import" className="btn-secondary">
               <FileSpreadsheet className="size-4" /> Import Excel
+            </Link>
+            <Link to="/products/update" className="btn-secondary">
+              <FilePen className="size-4" /> Bulk update
             </Link>
             <Link to="/products/new" className="btn-gold">
               <Plus className="size-4" /> New product

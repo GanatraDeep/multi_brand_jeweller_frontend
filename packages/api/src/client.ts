@@ -72,6 +72,7 @@ import type {
   RoleInput,
   ProductImportPreview,
   ImportJob,
+  ProductUpdatePreview,
   PurchaseLinesPreview,
   StockList,
   StoredImage,
@@ -329,6 +330,14 @@ export function createApiClient(opts: ClientOptions) {
           downloadImages,
           skipExisting,
         }),
+      /** Current products as Excel (optionally one category or status) to edit and upload to updateProducts. */
+      exportProducts: (q: { categoryId?: string; status?: string } = {}) =>
+        download('/admin/import/products/export', q),
+      previewProductUpdates: (file: Blob, filename: string) =>
+        request<ProductUpdatePreview>('POST', '/admin/import/products/update/preview', fileForm(file, filename)),
+      /** Applies the edited sheet on the server and returns at once; follow it with importJob. */
+      updateProducts: (file: Blob, filename: string, downloadImages: boolean) =>
+        request<ImportJob>('POST', '/admin/import/products/update', fileForm(file, filename), { downloadImages }),
       importJob: (id: string) => request<ImportJob>('GET', `/admin/import/jobs/${id}`),
       importJobs: () => request<ImportJob[]>('GET', '/admin/import/jobs'),
       categoryTemplate: () => download('/admin/import/categories/template'),

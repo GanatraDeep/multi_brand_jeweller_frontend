@@ -1,9 +1,9 @@
-import { formatInr, type ImportJob, type ProductImportPreview, type ProductImportResult } from '@jeweller/api';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatInr, type ProductImportPreview, type ProductImportResult } from '@jeweller/api';
+import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, CopyCheck, FileUp, ImageDown, XCircle } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { toast } from 'sonner';
+import { ImportProgress, useImportJob } from '../components/ImportJob';
 import { RowIssues, SheetDrop, TemplateButton } from '../components/SheetImport';
 import { Badge, Card, cx, ErrorText, PageHeader, Segmented, Spinner } from '../components/ui';
 import { api } from '../lib/api';
@@ -11,60 +11,30 @@ import { api } from '../lib/api';
 type Filter = 'all' | 'errors' | 'ready';
 
 export function ImportProductsPage() {
-  const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ProductImportPreview | null>(null);
-  const [jobId, setJobId] = useState<string | null>(null);
   const [downloadImages, setDownloadImages] = useState(true);
   const [skipExisting, setSkipExisting] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
-
-  // Pick up an import that is still running, for example after a refresh.
-  const recent = useQuery({ queryKey: ['import-jobs'], queryFn: api.imports.importJobs, staleTime: 0 });
-  const resumed = useRef(false);
-  useEffect(() => {
-    if (resumed.current || !recent.data) return;
-    resumed.current = true;
-    const running = recent.data.find((j) => j.status === 'running');
-    if (running) setJobId(running.id);
-  }, [recent.data]);
-
-  const job = useQuery({
-    queryKey: ['import-job', jobId],
-    queryFn: () => api.imports.importJob(jobId!),
-    enabled: !!jobId,
-    refetchInterval: (q) => (q.state.data?.status === 'running' || !q.state.data ? 1500 : false),
-  });
-  const finished = job.data && job.data.status !== 'running' ? job.data : null;
-  const announced = useRef<string | null>(null);
-  useEffect(() => {
-    if (!finished || announced.current === finished.id) return;
-    announced.current = finished.id;
-    void qc.invalidateQueries({ queryKey: ['products'] });
-    if (finished.status === 'done') toast.success(`${finished.createdCount} products imported`);
-    else toast.error('The import stopped with an error');
-  }, [finished, qc]);
+  const { job, finished, start, clear } = useImportJob('create', (j) => `${j.createdCount} products imported`);
 
   const check = useMutation({
     mutationFn: (f: File) => api.imports.previewProducts(f, f.name),
     onSuccess: (p) => {
       setPreview(p);
-      setJobId(null);
+      clear();
       setFilter(p.valid < p.total ? 'errors' : 'all');
     },
   });
   const run = useMutation({
     mutationFn: () => api.imports.importProducts(file!, file!.name, downloadImages, skipExisting),
-    onSuccess: (j) => {
-      qc.setQueryData(['import-job', j.id], j);
-      setJobId(j.id);
-    },
+    onSuccess: start,
   });
 
   const onFile = (f: File) => {
     setFile(f);
     setPreview(null);
-    setJobId(null);
+    clear();
     check.mutate(f);
   };
   const rows = (preview?.rows ?? []).filter((r) =>
@@ -77,7 +47,7 @@ export function ImportProductsPage() {
   const again = () => {
     setFile(null);
     setPreview(null);
-    setJobId(null);
+    clear();
   };
 
   return (
@@ -112,8 +82,8 @@ export function ImportProductsPage() {
         </Card>
 
         <Card className="p-0 sm:p-0 lg:col-span-2">
-          {job.data?.status === 'running' ? (
-            <ImportProgress job={job.data} />
+          {job?.status === 'running' ? (
+            <ImportProgress job={job} />
           ) : finished?.status === 'failed' ? (
             <div className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-center">
               <XCircle className="size-8 text-red-600" />
@@ -127,7 +97,7 @@ export function ImportProductsPage() {
               </button>
             </div>
           ) : finished?.result ? (
-            <ImportResult result={finished.result} onAgain={again} />
+            <ImportResult result={finished.result as ProductImportResult} onAgain={again} />
           ) : !preview ? (
             <div className="flex h-full min-h-72 flex-col items-center justify-center p-8 text-center">
               <span className="flex size-12 items-center justify-center rounded-2xl bg-gold-50 text-gold-600">
@@ -268,38 +238,6 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
         <p className="font-medium">{title}</p>
         <p className="mt-1 text-sm text-ink-500">{children}</p>
       </div>
-    </div>
-  );
-}
-
-function ImportProgress({ job }: { job: ImportJob }) {
-  const pct = job.total ? Math.round((job.processed / job.total) * 100) : 0;
-  return (
-    <div className="flex min-h-72 flex-col justify-center p-6 sm:p-10">
-      <div className="flex items-center gap-2">
-        <Spinner />
-        <p className="font-medium">Importing {job.filename ?? 'your file'}</p>
-        <span className="ml-auto font-medium tabular-nums">{pct}%</span>
-      </div>
-      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-ink-100">
-        <div className="h-full rounded-full bg-gold-500 transition-all duration-700" style={{ width: `${pct}%` }} />
-      </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-600 tabular-nums">
-        <span>
-          {job.processed.toLocaleString('en-IN')} of {job.total.toLocaleString('en-IN')} rows
-        </span>
-        <span className="text-emerald-700">{job.createdCount.toLocaleString('en-IN')} created</span>
-        {job.failedCount > 0 && <span className="text-red-600">{job.failedCount} failed</span>}
-        {job.imagesTotal > 0 && (
-          <span>
-            {job.imagesDone.toLocaleString('en-IN')} of {job.imagesTotal.toLocaleString('en-IN')} images saved
-          </span>
-        )}
-      </div>
-      <p className="mt-6 rounded-xl bg-gold-50 px-4 py-3 text-sm text-ink-600">
-        This runs on the server. You can leave this page or keep working; come back here to see the progress. Please
-        don't upload the same file again while it runs.
-      </p>
     </div>
   );
 }

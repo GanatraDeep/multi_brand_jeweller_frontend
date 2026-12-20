@@ -693,9 +693,40 @@ export interface ProductImportResult {
   columnsMissing: string[];
 }
 
-/** A product import running on the server; poll it until status is no longer running. */
+export interface ProductUpdateRow {
+  row: number;
+  sku?: string;
+  productId?: string;
+  name?: string;
+  /** What this row changes, e.g. "Yamiluxe: price ₹799 → ₹899". Empty means nothing changes. */
+  changes: string[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface ProductUpdatePreview {
+  columnsMissing: string[];
+  storefrontColumns: string[];
+  total: number;
+  changed: number;
+  unchanged: number;
+  invalid: number;
+  rows: ProductUpdateRow[];
+}
+
+export interface ProductUpdateResult {
+  updated: { row: number; id: string; sku: string; name: string; changes: number; warnings: string[] }[];
+  failed: { row: number; sku?: string; error: string }[];
+  unchanged: number;
+  skipped: number;
+  sentForApproval?: number;
+  columnsMissing: string[];
+}
+
+/** A product import or bulk update running on the server; poll it until status is no longer running. */
 export interface ImportJob {
   id: string;
+  kind: 'create' | 'update';
   filename?: string;
   status: 'running' | 'done' | 'failed';
   total: number;
@@ -707,7 +738,7 @@ export interface ImportJob {
   startedAt: string;
   finishedAt?: string;
   error?: string;
-  result?: ProductImportResult;
+  result?: ProductImportResult | ProductUpdateResult;
 }
 
 export interface PurchaseLinePreview {

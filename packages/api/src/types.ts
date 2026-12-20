@@ -59,10 +59,52 @@ export interface Company {
   hsnCode: string;
   bankDetails: string | null;
   invoiceTerms: string | null;
+  taxConfig: Partial<TaxConfig>;
   storefronts: { id: string; name: string; slug: string }[];
 }
 
-export type CompanyBillingInput = Partial<
+export interface TaxConfig {
+  /** GST: CGST + SGST or IGST. CUSTOM: components such as VAT. NONE: no tax. */
+  scheme: 'GST' | 'CUSTOM' | 'NONE';
+  registrationLabel?: string;
+  documentTitle?: string;
+  components: { name: string; rate: number }[];
+}
+
+export type InvoiceLayout = 'CLASSIC' | 'MODERN' | 'MINIMAL' | 'THERMAL';
+
+export interface InvoiceTemplateSettings {
+  paper: 'A4' | 'A5' | 'THERMAL_80';
+  accentColor: string;
+  font: 'serif' | 'sans';
+  logo: 'brand' | 'custom' | 'none';
+  logoUrl?: string | null;
+  title?: string | null;
+  headerNote?: string | null;
+  footerNote?: string | null;
+  signatureLabel: string;
+  showSku: boolean;
+  showHsn: boolean;
+  showTaxColumns: boolean;
+  showDiscount: boolean;
+  showAmountInWords: boolean;
+  showBankDetails: boolean;
+  showPaymentSummary: boolean;
+  showCustomerContact: boolean;
+  showSignature: boolean;
+  showTerms: boolean;
+}
+
+export interface InvoiceTemplate {
+  id: string;
+  name: string;
+  layout: InvoiceLayout;
+  settings: InvoiceTemplateSettings;
+  isDefault: boolean;
+  storefronts: { id: string; name: string }[];
+}
+
+export type CompanyBillingInput = { taxConfig?: TaxConfig } & Partial<
   Pick<
     Company,
     | 'legalName'
@@ -88,6 +130,9 @@ export interface InvoiceParty {
 
 export interface InvoiceSeller extends InvoiceParty {
   brand: string;
+  /** GSTIN, VAT No… (older invoices: undefined = GSTIN). */
+  registrationLabel?: string;
+  taxScheme?: TaxConfig['scheme'];
   state: string | null;
   hsnCode: string;
   bankDetails: string | null;
@@ -110,6 +155,8 @@ export interface Invoice {
   cgst: Decimal;
   sgst: Decimal;
   igst: Decimal;
+  taxes: { name: string; rate: number; amount: number }[];
+  title: string;
   total: Decimal;
   onHold: boolean;
   notes: string | null;
@@ -128,6 +175,8 @@ export interface Invoice {
 
 export interface InvoiceDetail extends Invoice {
   createdBy: { name: string };
+  brand: { name: string; logoUrl: string | null; color: string | null } | null;
+  template: Pick<InvoiceTemplate, 'id' | 'name' | 'layout' | 'settings'> | null;
   sale: Invoice['sale'] & {
     saleDate: string;
     subtotal: Decimal;
@@ -250,6 +299,8 @@ export interface Storefront {
   theme: StorefrontTheme;
   settings: Record<string, unknown>;
   isActive: boolean;
+  /** Invoice design for this brand; null = the default template. */
+  invoiceTemplateId?: string | null;
   domains: { id: string; hostname: string; isPrimary: boolean }[];
   company?: { id: string; name: string };
 }

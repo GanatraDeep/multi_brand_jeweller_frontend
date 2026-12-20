@@ -7,6 +7,7 @@ import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { InvoicePage, InvoicePrintPage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
+import { InvoiceTemplatesPage } from './pages/InvoiceTemplatesPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ImportProductsPage } from './pages/ImportProductsPage';
@@ -68,6 +69,7 @@ export function App() {
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="invoices" element={<InvoicesPage />} />
         <Route path="invoices/:id" element={<InvoicePage />} />
+        <Route path="invoice-templates" element={<InvoiceTemplatesPage />} />
         <Route path="attendance" element={<AttendancePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

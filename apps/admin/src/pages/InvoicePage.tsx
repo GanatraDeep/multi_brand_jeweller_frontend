@@ -1,9 +1,10 @@
 import { formatInr, type InvoiceDetail } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, FileSpreadsheet, Mail, MessageCircle, PauseCircle, PlayCircle, Printer } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { InvoiceDocument } from '../components/InvoiceDocument';
+import { DEFAULT_TEMPLATE_SETTINGS, InvoiceDocument, PAPER_WIDTH, pageCss } from '../components/InvoiceDocument';
 import { saveBlob } from '../components/SheetImport';
 import { Badge, ErrorText, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
@@ -31,7 +32,10 @@ export function InvoicePage() {
   const { id } = useParams();
   const qc = useQueryClient();
   const invoice = useQuery({ queryKey: ['invoice', id], queryFn: () => api.invoices.get(id!) });
+  const templates = useQuery({ queryKey: ['invoice-templates'], queryFn: api.invoiceTemplates.list });
+  const [templateId, setTemplateId] = useState('');
   const inv = invoice.data;
+  const picked = templates.data?.find((t) => t.id === templateId);
   const hold = useMutation({
     mutationFn: (onHold: boolean) => api.invoices.update(inv!.id, inv!.companyId, { onHold }),
     onSuccess: (u) => {
@@ -90,15 +94,43 @@ export function InvoicePage() {
             >
               <Mail className="size-4" /> Email
             </a>
-            <a className="btn-gold" href={`/print/invoice/${inv.id}`} target="_blank" rel="noreferrer">
+            <a
+              className="btn-gold"
+              href={`/print/invoice/${inv.id}${picked ? `?template=${picked.id}` : ''}`}
+              target="_blank"
+              rel="noreferrer"
+            >
               <Printer className="size-4" /> Print or PDF
             </a>
           </div>
         }
       />
       <ErrorText error={hold.error ?? excel.error} />
-      <div className="card overflow-x-auto p-0 sm:p-0">
-        <InvoiceDocument invoice={inv} />
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-ink-500">Template</span>
+        <select className="input h-9 w-auto py-0" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+          <option value="">{inv.template ? `${inv.template.name} (this brand's)` : 'Default'}</option>
+          {templates.data
+            ?.filter((t) => t.id !== inv.template?.id)
+            .map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+        </select>
+        <Link to="/invoice-templates" className="text-gold-700 hover:underline">
+          Edit templates
+        </Link>
+      </div>
+      <div className="card overflow-x-auto bg-ink-50 p-4 sm:p-6">
+        <div
+          className="mx-auto shadow-card"
+          style={{
+            maxWidth: PAPER_WIDTH[(picked?.settings ?? inv.template?.settings ?? DEFAULT_TEMPLATE_SETTINGS).paper],
+          }}
+        >
+          <InvoiceDocument invoice={inv} layout={picked?.layout} settings={picked?.settings} />
+        </div>
       </div>
       <p className="mt-3 text-xs text-ink-500">
         WhatsApp and Email open a ready message on this device. Attach the PDF from Print or PDF, and the Excel copy if
@@ -111,17 +143,33 @@ export function InvoicePage() {
 /** Bare invoice for printing or saving as PDF (choose Save as PDF in the print dialog). */
 export function InvoicePrintPage() {
   const { id } = useParams();
+  const [params] = useSearchParams();
   const invoice = useQuery({ queryKey: ['invoice', id], queryFn: () => api.invoices.get(id!) });
+  const templates = useQuery({
+    queryKey: ['invoice-templates'],
+    queryFn: api.invoiceTemplates.list,
+    enabled: !!params.get('template'),
+  });
   const inv = invoice.data;
+  const picked = templates.data?.find((t) => t.id === params.get('template'));
+  const settings = picked?.settings ?? inv?.template?.settings ?? DEFAULT_TEMPLATE_SETTINGS;
   return (
     <div className="min-h-screen bg-ink-100 py-8 print:bg-white print:py-0">
-      <div className="mx-auto print:hidden mb-4 flex max-w-[210mm] justify-end px-4">
+      <div
+        className="mx-auto mb-4 flex justify-end px-4 print:hidden"
+        style={{ maxWidth: PAPER_WIDTH[settings.paper] }}
+      >
         <button type="button" className="btn-gold" onClick={() => window.print()} disabled={!inv}>
           <Printer className="size-4" /> Print or save as PDF
         </button>
       </div>
-      <div className="mx-auto max-w-[210mm] shadow-pop print:shadow-none">
-        {inv ? <InvoiceDocument invoice={inv} /> : <Skeleton className="h-[297mm] w-full" />}
+      <style>{pageCss(settings.paper)}</style>
+      <div className="mx-auto shadow-pop print:shadow-none" style={{ maxWidth: PAPER_WIDTH[settings.paper] }}>
+        {inv ? (
+          <InvoiceDocument invoice={inv} layout={picked?.layout} settings={picked?.settings} />
+        ) : (
+          <Skeleton className="h-[297mm] w-full" />
+        )}
       </div>
     </div>
   );

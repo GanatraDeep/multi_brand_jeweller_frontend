@@ -42,7 +42,7 @@ export function StorefrontsPage() {
           me.isSuperAdmin && (
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn-secondary" onClick={() => setBilling(true)}>
-                <Receipt className="size-4" /> GST and invoice details
+                <Receipt className="size-4" /> Tax and invoice details
               </button>
               <button type="button" className="btn-gold" onClick={() => setEditing('new')}>
                 <Plus className="size-4" /> Add brand

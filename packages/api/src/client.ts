@@ -6,6 +6,7 @@ import type {
   EmployeeInput,
   InvoiceDetail,
   Invoice,
+  InvoiceTemplate,
   InvoiceParty,
   InvoiceStatus,
   Category,
@@ -204,6 +205,17 @@ export function createApiClient(opts: ClientOptions) {
       update: (id: string, companyId: string, body: { onHold?: boolean; notes?: string | null }) =>
         request<InvoiceDetail>('PATCH', `/admin/invoices/${id}`, { ...body, companyId }),
       xlsx: (id: string) => download(`/admin/invoices/${id}/xlsx`),
+    },
+    invoiceTemplates: {
+      list: () => request<InvoiceTemplate[]>('GET', '/admin/invoice-templates'),
+      create: (body: Pick<InvoiceTemplate, 'name' | 'layout' | 'settings'> & { isDefault?: boolean }) =>
+        request<InvoiceTemplate>('POST', '/admin/invoice-templates', body),
+      update: (id: string, body: Partial<Pick<InvoiceTemplate, 'name' | 'layout' | 'settings' | 'isDefault'>>) =>
+        request<InvoiceTemplate>('PATCH', `/admin/invoice-templates/${id}`, body),
+      remove: (id: string) => request<void>('DELETE', `/admin/invoice-templates/${id}`),
+      /** Which template each brand uses; templateId null = the default. */
+      assign: (assignments: { storefrontId: string; templateId: string | null }[]) =>
+        request<InvoiceTemplate[]>('PUT', '/admin/invoice-templates/assignments', { assignments }),
     },
     hr: {
       employees: () => request<Employee[]>('GET', '/admin/hr/employees'),

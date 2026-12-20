@@ -3,6 +3,7 @@ import {
   BarChart3,
   Boxes,
   CalendarCheck,
+  FileCog,
   ClipboardList,
   Contact,
   FileText,
@@ -41,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'team', to: '/team', label: 'Team', icon: Users, superOnly: true },
   { key: 'approvals', to: '/approvals', label: 'Approvals', icon: ShieldCheck },
   { key: 'attendance', to: '/attendance', label: 'Attendance', icon: CalendarCheck },
+  { key: 'invoiceTemplates', to: '/invoice-templates', label: 'Invoice templates', icon: FileCog, superOnly: true },
 ];
 
 export const NAV_BY_KEY = new Map(NAV_ITEMS.map((n) => [n.key, n]));
@@ -65,6 +67,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     { t: 'h', id: 'setup', title: 'Setup' },
     link('storefronts'),
     link('team'),
+    link('invoiceTemplates'),
     link('attendance'),
     link('approvals'),
   ],

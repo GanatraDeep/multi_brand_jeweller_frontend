@@ -5,6 +5,8 @@ import { Skeleton } from './components/ui';
 import { SessionProvider } from './lib/session';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AttendancePage } from './pages/AttendancePage';
+import { IntegrationEditorPage } from './pages/IntegrationEditorPage';
+import { IntegrationsPage } from './pages/IntegrationsPage';
 import { InvoicePage, InvoicePrintPage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { InvoiceTemplatesPage } from './pages/InvoiceTemplatesPage';
@@ -96,6 +98,8 @@ export function App() {
         <Route path="settings/pricing" element={<PricingSettingsPage />} />
         <Route path="settings/email" element={<MailSettingsPage />} />
         <Route path="settings/backup" element={<BackupPage />} />
+        <Route path="settings/integrations" element={<IntegrationsPage />} />
+        <Route path="settings/integrations/:id" element={<IntegrationEditorPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="payroll" element={<PayrollPage />} />

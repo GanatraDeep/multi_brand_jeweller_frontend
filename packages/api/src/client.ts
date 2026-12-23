@@ -21,6 +21,7 @@ import type {
   StorePage,
   StorePageInput,
 } from './design';
+import { catalogueApi, integrationApi, type PublicCatalogue } from './integrations';
 import type {
   Payslip,
   PayslipDraft,
@@ -644,7 +645,11 @@ export function createApiClient(opts: ClientOptions) {
         request<StickerTemplate>('PATCH', `/admin/shipping/templates/${id}`, body),
       removeTemplate: (id: string) => request<void>('DELETE', `/admin/shipping/templates/${id}`),
     },
+    catalogues: catalogueApi(request),
+    integrations: integrationApi(request),
     store: {
+      catalogue: (token: string, q: { search?: string; category?: string; page?: number; pageSize?: number } = {}) =>
+        request<PublicCatalogue>('GET', `/store/catalogues/${encodeURIComponent(token)}`, undefined, q),
       config: () => request<StoreConfig>('GET', '/store/config'),
       categories: () => request<StoreCategory[]>('GET', '/store/categories'),
       products: (

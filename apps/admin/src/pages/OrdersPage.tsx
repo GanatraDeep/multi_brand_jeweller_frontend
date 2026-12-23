@@ -4,6 +4,7 @@ import { Check, FileText, Pencil, Plus, Printer, Search, ShoppingBag, Truck, XCi
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { CataloguePanel } from '../components/CataloguePanel';
 import { Pager } from '../components/ListControls';
 import { addressLines } from '../components/orders/AddressForm';
 import { NewOrderDrawer } from '../components/orders/NewOrderDrawer';
@@ -458,6 +459,16 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
           <ErrorText error={advance.error ?? cancel.error ?? setSource.error} />
 
           {s.status !== 'CANCELLED' && <InvoicePanel sale={s} onDone={() => void order.refetch()} />}
+          {s.status !== 'CANCELLED' && (
+            <CataloguePanel
+              key={s.id}
+              companyId={s.companyId}
+              storefrontId={s.storefront?.id}
+              saleId={s.id}
+              itemCount={s.items.length}
+              onSent={() => void order.refetch()}
+            />
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="card p-4">

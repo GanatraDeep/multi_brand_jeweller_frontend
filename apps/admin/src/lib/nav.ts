@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Mail,
   type LucideIcon,
+  Plug,
   ScanBarcode,
   ShieldCheck,
   ShoppingBag,
@@ -51,6 +52,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'payroll', to: '/payroll', label: 'Payroll', icon: Wallet },
   { key: 'pricing', to: '/settings/pricing', label: 'Pricing and labels', icon: IndianRupee, superOnly: true },
   { key: 'mail', to: '/settings/email', label: 'Email', icon: Mail, superOnly: true },
+  { key: 'integrations', to: '/settings/integrations', label: 'WhatsApp & APIs', icon: Plug, superOnly: true },
   { key: 'invoiceTemplates', to: '/invoice-templates', label: 'Invoice templates', icon: FileCog, superOnly: true },
   { key: 'backup', to: '/settings/backup', label: 'Backup & restore', icon: DatabaseBackup, superOnly: true },
 ];
@@ -81,6 +83,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     link('pricing'),
     link('invoiceTemplates'),
     link('mail'),
+    link('integrations'),
     link('backup'),
     link('attendance'),
     link('payroll'),

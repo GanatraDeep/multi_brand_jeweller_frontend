@@ -6,6 +6,7 @@ import { api } from '../../lib/api';
 import { PAYMENT_METHODS, SOURCES, titleCase } from '../../lib/format';
 import { blankLine, type OrderLine, readyLines, toItems } from '../../lib/orderLines';
 import { useSession } from '../../lib/session';
+import { CataloguePanel } from '../CataloguePanel';
 import { cx, Drawer, ErrorText, Field, Segmented, Spinner, Toggle } from '../ui';
 import { AddressForm, cleanAddress, emptyAddress } from './AddressForm';
 import { OrderLines } from './OrderLines';
@@ -285,6 +286,22 @@ export function NewOrderDrawer({
             </p>
           )}
           <OrderLines lines={d.lines} onChange={(lines) => set({ lines })} info={info} />
+          <div className="mt-4">
+            <CataloguePanel
+              companyId={companyId}
+              storefrontId={d.storefrontId || undefined}
+              itemCount={ready.length}
+              draft={() => ({
+                customerName: d.customerName || undefined,
+                customerPhone: d.customerPhone || undefined,
+                items: ready.map((l) => ({
+                  sku: l.sku,
+                  quantity: Number(l.quantity),
+                  price: l.price ? Number(l.price) : undefined,
+                })),
+              })}
+            />
+          </div>
         </Block>
 
         <Block title="Discount">

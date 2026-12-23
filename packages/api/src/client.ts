@@ -66,6 +66,11 @@ import type {
   CategoryReport,
   SkuReport,
   StaffReport,
+  DuesReport,
+  DuesSide,
+  BackupInfo,
+  BackupJob,
+  BackupOverview,
   ReportRange,
   MembershipInput,
   Role,
@@ -297,11 +302,37 @@ export function createApiClient(opts: ClientOptions) {
       categories: (q: ReportRange = {}) => request<CategoryReport>('GET', '/admin/reports/categories', undefined, q),
       sku: (q: ReportRange & { sku: string }) => request<SkuReport>('GET', '/admin/reports/sku', undefined, q),
       staff: (q: ReportRange = {}) => request<StaffReport>('GET', '/admin/reports/staff', undefined, q),
+      /** Unpaid bills by customer or supplier, with ageing. */
+      dues: (side: DuesSide, q: { search?: string; minDays?: number } = {}) =>
+        request<DuesReport>('GET', `/admin/reports/dues/${side}`, undefined, q),
       /** Any report above as an Excel file. */
       excel: (
-        report: 'daily' | 'stock' | 'non-moving' | 'categories' | 'sku' | 'staff',
+        report: 'daily' | 'stock' | 'non-moving' | 'categories' | 'sku' | 'staff' | `dues/${DuesSide}`,
         q: Record<string, string | undefined>,
       ) => download(`/admin/reports/${report}`, { ...q, format: 'xlsx' }),
+    },
+    /** Super admin only. Jobs run on the server; follow them with progress. */
+    backups: {
+      overview: () => request<BackupOverview>('GET', '/admin/backups'),
+      create: (body: { includeFiles: boolean; password?: string; note?: string }) =>
+        request<BackupJob>('POST', '/admin/backups', body),
+      upload: (file: Blob, filename: string) =>
+        request<BackupInfo>('POST', '/admin/backups/upload', fileForm(file, filename)),
+      /** A short-lived address the browser can download from directly, however big the file is. */
+      downloadUrl: async (id: string, accountPassword: string) => {
+        const link = await request<{ path: string }>('POST', `/admin/backups/${id}/download`, { accountPassword });
+        return buildUrl(opts.baseUrl, link.path);
+      },
+      remove: (id: string, accountPassword: string) =>
+        request<void>('POST', `/admin/backups/${id}/delete`, { accountPassword }),
+      restore: (id: string, body: { accountPassword: string; confirm: string; password?: string }) =>
+        request<BackupJob>('POST', `/admin/backups/${id}/restore`, body),
+      wipeCode: (accountPassword: string) =>
+        request<{ codeSentTo: string | null }>('POST', '/admin/backups/wipe/code', { accountPassword }),
+      wipe: (body: { accountPassword: string; confirm: string; code?: string }) =>
+        request<BackupJob>('POST', '/admin/backups/wipe', body),
+      progress: (jobId: string) => request<BackupJob>('GET', `/backups/progress/${jobId}`),
+      cancel: (jobId: string) => request<void>('POST', `/admin/backups/job/${jobId}/cancel`),
     },
     dashboard: {
       get: (days = 30) => request<Dashboard>('GET', '/admin/dashboard', undefined, { days }),

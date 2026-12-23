@@ -41,7 +41,16 @@ export interface SidebarLayout {
   hidden: string[];
 }
 
+/** Dashboard cards and panels a person chose to see, in order. */
+export interface DashboardLayout {
+  cards: string[];
+  panels: string[];
+  /** Period the dashboard opens with. */
+  days?: number;
+}
+
 export interface Preferences {
+  dashboard?: DashboardLayout;
   sidebar?: SidebarLayout;
   views?: Record<string, ListView>;
 }
@@ -649,9 +658,11 @@ export interface Dashboard {
   days: number;
   sales: { total: number; orders: number; collected: number };
   purchases: { total: number; count: number };
+  /** The same number of days just before, for comparison. */
+  previous: { sales: number; orders: number; collected: number; purchases: number };
   receivable: number;
   payable: number;
-  salesByDay: { date: string; total: number; orders: number }[];
+  salesByDay: { date: string; total: number; orders: number; purchases: number }[];
   salesByStorefront: { storefrontId: string | null; name: string; total: number; orders: number }[];
   topProducts: { sku: string; name: string; quantity: number; revenue: number }[];
   stock: { pieces: number; value: number; outOfStock: number };
@@ -1189,4 +1200,85 @@ export interface CatalogueSettings {
   pricing: Pricing;
   /** Pieces covered by one barcode label, per storefront id; one left out prints a label per piece. */
   piecesPerLabel: Record<string, number>;
+}
+
+export type DuesSide = 'customers' | 'suppliers';
+
+export interface DueBill {
+  id: string;
+  number: string;
+  date: string;
+  /** Days since the bill. */
+  days: number;
+  company: string | null;
+  storefront: string | null;
+  paymentStatus: PaymentStatus;
+  total: number;
+  paid: number;
+  due: number;
+}
+
+export interface DuesReport {
+  side: DuesSide;
+  asOf: string;
+  /** Age bands, youngest first. */
+  bands: { label: string; due: number; bills: number }[];
+  totals: { due: number; parties: number; bills: number };
+  items: {
+    /** Null for walk-in sales and purchases without a supplier. */
+    id: string | null;
+    name: string;
+    phone: string | null;
+    email: string | null;
+    due: number;
+    oldestDays: number;
+    /** Due per age band, in the order of `bands`. */
+    bands: number[];
+    bills: DueBill[];
+  }[];
+}
+
+export interface BackupInfo {
+  id: string;
+  kind: 'MANUAL' | 'SAFETY' | 'UPLOADED';
+  storedAt: string;
+  storedBy: string;
+  note: string | null;
+  size: number;
+  encrypted: boolean;
+  /** Null for an uploaded file that is protected with a password. */
+  contents: {
+    createdAt: string;
+    appVersion: string;
+    /** Rows per database table. */
+    tables: Record<string, number>;
+    includesFiles: boolean;
+    files: number;
+  } | null;
+}
+
+export interface BackupJob {
+  id: string;
+  kind: 'BACKUP' | 'RESTORE' | 'WIPE';
+  phase: 'COUNTDOWN' | 'CHECKING' | 'BACKING_UP' | 'REPLACING' | 'DONE' | 'FAILED' | 'CANCELLED';
+  percent: number;
+  startsAt: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+  backupId: string | null;
+}
+
+export interface BackupOverview {
+  backups: BackupInfo[];
+  job: BackupJob | null;
+  activity: {
+    at: string;
+    action: 'BACKUP' | 'UPLOAD' | 'DOWNLOAD' | 'DELETE' | 'RESTORE' | 'WIPE';
+    outcome: 'DONE' | 'FAILED' | 'CANCELLED';
+    by: string;
+    detail: string;
+  }[];
+  wipe: { phrase: string; delaySeconds: number; codeSentTo: string | null };
+  restorePhrase: string;
 }

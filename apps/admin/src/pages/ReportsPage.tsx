@@ -4,6 +4,7 @@ import { AlertTriangle, Download, PackageX, Search } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
+import { Dues, DuesFilters, type DuesQuery } from '../components/DuesReport';
 import { saveBlob } from '../components/SheetImport';
 import { Badge, Card, cx, EmptyState, ErrorText, PageHeader, Skeleton, Spinner, Thumb } from '../components/ui';
 import { api } from '../lib/api';
@@ -17,6 +18,7 @@ const TABS = [
   { key: 'categories', label: 'Categories' },
   { key: 'sku', label: 'SKU sales' },
   { key: 'staff', label: 'Team' },
+  { key: 'dues', label: 'Dues' },
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
 
@@ -49,12 +51,20 @@ export function ReportsPage() {
   const [exporting, setExporting] = useState(false);
   const [sku, setSku] = useState(params.get('sku') ?? '');
 
+  const [dues, setDues] = useState<DuesQuery>({ side: 'customers', minDays: 0, search: '' });
+
   const query: Record<string, string | undefined> =
-    tab === 'daily' ? { date } : { from, to, ...(tab === 'sku' ? { sku } : {}) };
+    tab === 'dues'
+      ? { minDays: String(dues.minDays), search: dues.search || undefined }
+      : tab === 'daily'
+        ? { date }
+        : { from, to, ...(tab === 'sku' ? { sku } : {}) };
   const exportExcel = async () => {
     setExporting(true);
     try {
-      saveBlob(await api.reports.excel(tab, query), `${tab}-${tab === 'daily' ? date : `${from}-to-${to}`}.xlsx`);
+      const name = tab === 'dues' ? `dues-${dues.side}` : tab;
+      const period = tab === 'dues' ? today() : tab === 'daily' ? date : `${from}-to-${to}`;
+      saveBlob(await api.reports.excel(tab === 'dues' ? `dues/${dues.side}` : tab, query), `${name}-${period}.xlsx`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Export failed');
     } finally {
@@ -98,7 +108,9 @@ export function ReportsPage() {
 
       <Card className="mb-5 p-4 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
-          {tab === 'daily' ? (
+          {tab === 'dues' ? (
+            <DuesFilters value={dues} onChange={setDues} />
+          ) : tab === 'daily' ? (
             <label className="block">
               <span className="label">Day</span>
               <input
@@ -175,6 +187,7 @@ export function ReportsPage() {
       {tab === 'categories' && <Categories from={from} to={to} />}
       {tab === 'sku' && <SkuSales sku={sku} from={from} to={to} />}
       {tab === 'staff' && <Staff from={from} to={to} />}
+      {tab === 'dues' && <Dues query={dues} />}
     </>
   );
 }

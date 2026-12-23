@@ -19,6 +19,7 @@ import { LabelsPage } from './pages/LabelsPage';
 import { LoginPage } from './pages/LoginPage';
 import { NewProductPage } from './pages/NewProductPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { PayrollPage, PayslipPrintPage, PayslipsPrintPage } from './pages/PayrollPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { PurchasesPage } from './pages/PurchasesPage';
@@ -43,6 +44,16 @@ export function App() {
           </SessionProvider>
         }
       />
+      {[
+        { path: '/print/payslip/:id', page: <PayslipPrintPage /> },
+        { path: '/print/payslips/:month', page: <PayslipsPrintPage /> },
+      ].map(({ path, page }) => (
+        <Route
+          key={path}
+          path={path}
+          element={<SessionProvider fallback={<Navigate to="/login" replace />}>{page}</SessionProvider>}
+        />
+      ))}
       <Route
         element={
           <SessionProvider fallback={<Navigate to="/login" replace />}>
@@ -81,6 +92,7 @@ export function App() {
         <Route path="settings/email" element={<MailSettingsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="attendance" element={<AttendancePage />} />
+        <Route path="payroll" element={<PayrollPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

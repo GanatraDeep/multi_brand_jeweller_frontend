@@ -1,3 +1,4 @@
+import type { PayProfile } from './payroll';
 import type { PublicCheckout, StoreDesign, StoreSortKey } from './design';
 // Response shapes of the central API (multi_brand_jeweller_backend).
 // Decimal columns arrive as strings (e.g. "180.5"); use toNumber() before arithmetic.
@@ -218,6 +219,7 @@ export interface Employee {
   allowances: Decimal;
   deductions: Decimal;
   bankDetails: string | null;
+  payProfile: Partial<PayProfile>;
   status: 'ACTIVE' | 'INACTIVE';
   company: { id: string; name: string };
   user: { id: string; name: string; email: string } | null;
@@ -239,6 +241,7 @@ export interface EmployeeInput {
   allowances?: number;
   deductions?: number;
   bankDetails?: string | null;
+  payProfile?: Partial<PayProfile>;
   status?: 'ACTIVE' | 'INACTIVE';
 }
 
@@ -247,6 +250,10 @@ export interface AttendanceDay {
   inTime: string | null;
   outTime: string | null;
   note: string | null;
+  /** From the punches, or the in and out times less the break; null without both times. */
+  workedMinutes: number | null;
+  /** Overtime approved by hand; null means it is worked out from the hours. */
+  overtimeMinutes: number | null;
 }
 
 export interface AttendanceRegister {
@@ -265,6 +272,9 @@ export interface AttendanceRegister {
       marked: number;
       unmarked: number;
       payableDays: number;
+      late: number;
+      workedMinutes: number;
+      overtimeMinutes: number;
       /** Left out on your own view. */
       monthlySalary?: number;
       earned?: number;
@@ -282,6 +292,8 @@ export interface AttendanceEntry {
   inTime?: string | null;
   outTime?: string | null;
   note?: string | null;
+  /** Null goes back to working it out; leave out to keep what is there. */
+  overtimeMinutes?: number | null;
 }
 
 export interface StorefrontTheme {

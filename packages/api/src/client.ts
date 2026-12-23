@@ -22,6 +22,19 @@ import type {
   StorePageInput,
 } from './design';
 import type {
+  Payslip,
+  PayslipDraft,
+  PayoutMethod,
+  PayrollMonth,
+  PayrollReport,
+  PayrollReportQuery,
+  PayrollSettings,
+  PayrollSettingsView,
+  PunchState,
+  SalaryAdvance,
+  SalaryAdvanceInput,
+} from './payroll';
+import type {
   MailAccount,
   MailAccountInput,
   MailOverview,
@@ -275,16 +288,60 @@ export function createApiClient(opts: ClientOptions) {
     },
     hr: {
       employees: () => request<Employee[]>('GET', '/admin/hr/employees'),
-      createEmployee: (body: EmployeeInput) => request<Employee>('POST', '/admin/hr/employees', body),
+      createEmployee: (body: EmployeeInput) =>
+        request<Employee>('POST', '/admin/hr/employees', body, undefined, body.companyId),
       updateEmployee: (id: string, body: Partial<EmployeeInput> & { companyId: string }) =>
-        request<Employee>('PATCH', `/admin/hr/employees/${id}`, body),
+        request<Employee>('PATCH', `/admin/hr/employees/${id}`, body, undefined, body.companyId),
       register: (q: { month?: string; status?: 'ACTIVE' | 'INACTIVE' | 'ALL' } = {}) =>
         request<AttendanceRegister>('GET', '/admin/hr/attendance', undefined, q),
       /** Saves days for employees of one company; status null clears a day. */
       mark: (companyId: string, entries: AttendanceEntry[]) =>
-        request<{ saved: number }>('PUT', '/admin/hr/attendance', { companyId, entries }),
+        request<{ saved: number }>('PUT', '/admin/hr/attendance', { companyId, entries }, undefined, companyId),
       myAttendance: (month?: string) =>
         request<AttendanceRegister>('GET', '/admin/hr/me/attendance', undefined, { month }),
+      myPunch: () => request<PunchState>('GET', '/admin/hr/me/punch'),
+      /** Punches in, or out when already in. */
+      punch: () => request<PunchState>('POST', '/admin/hr/me/punch'),
+      punchFor: (companyId: string, employeeId: string) =>
+        request<PunchState>('POST', `/admin/hr/employees/${employeeId}/punch`, undefined, undefined, companyId),
+    },
+    /** Calls that change something name the employee's company, so they work from "All brands" too. */
+    payroll: {
+      settings: () => request<PayrollSettingsView>('GET', '/admin/hr/payroll/settings'),
+      /** Super admin only. */
+      saveSettings: (companyIds: string[], settings: PayrollSettings) =>
+        request<PayrollSettingsView['companies']>('PUT', '/admin/hr/payroll/settings', { companyIds, settings }),
+      /** Finalised slips, or a live draft worked out from attendance. */
+      month: (month: string) => request<PayrollMonth>('GET', '/admin/hr/payroll', undefined, { month }),
+      monthXlsx: (month: string) => download('/admin/hr/payroll', { month, format: 'xlsx' }),
+      saveDraft: (companyId: string, employeeId: string, month: string, data: PayslipDraft) =>
+        request<{ saved: true }>('PUT', '/admin/hr/payroll/draft', { employeeId, month, data }, undefined, companyId),
+      finalize: (companyId: string, month: string) =>
+        request<PayrollMonth>('POST', '/admin/hr/payroll/finalize', { month }, undefined, companyId),
+      reopen: (companyId: string, month: string) =>
+        request<PayrollMonth>('POST', '/admin/hr/payroll/reopen', { month }, undefined, companyId),
+      /** `payment` null marks the slips unpaid again. */
+      pay: (
+        companyId: string,
+        slipIds: string[],
+        payment: { paidOn: string; method: PayoutMethod; reference?: string | null } | null,
+      ) => request<{ updated: number }>('POST', '/admin/hr/payroll/pay', { slipIds, payment }, undefined, companyId),
+      slip: (id: string) => request<Payslip>('GET', `/admin/hr/payroll/slips/${id}`),
+      mySlips: () => request<Payslip[]>('GET', '/admin/hr/me/payslips'),
+      advances: () => request<SalaryAdvance[]>('GET', '/admin/hr/advances'),
+      createAdvance: (companyId: string, body: SalaryAdvanceInput) =>
+        request<{ id: string }>('POST', '/admin/hr/advances', body, undefined, companyId),
+      updateAdvance: (
+        companyId: string,
+        id: string,
+        body: Partial<Pick<SalaryAdvanceInput, 'instalment' | 'startMonth' | 'note'>>,
+      ) => request<{ id: string }>('PATCH', `/admin/hr/advances/${id}`, body, undefined, companyId),
+      repayAdvance: (companyId: string, id: string, body: { amount: number; date: string; note?: string | null }) =>
+        request<{ id: string }>('POST', `/admin/hr/advances/${id}/repay`, body, undefined, companyId),
+      removeAdvance: (companyId: string, id: string) =>
+        request<{ id: string }>('DELETE', `/admin/hr/advances/${id}`, undefined, undefined, companyId),
+      report: (q: PayrollReportQuery) => request<PayrollReport>('GET', '/admin/hr/payroll/report', undefined, { ...q }),
+      reportXlsx: (q: PayrollReportQuery) => download('/admin/hr/payroll/report', { ...q, format: 'xlsx' }),
     },
     reports: {
       daily: (date?: string) => request<DailyReport>('GET', '/admin/reports/daily', undefined, { date }),

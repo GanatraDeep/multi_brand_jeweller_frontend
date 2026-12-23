@@ -17,6 +17,7 @@ import {
   Store,
   Tags,
   Users,
+  Wallet,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -43,6 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'team', to: '/team', label: 'Team', icon: Users, superOnly: true },
   { key: 'approvals', to: '/approvals', label: 'Approvals', icon: ShieldCheck },
   { key: 'attendance', to: '/attendance', label: 'Attendance', icon: CalendarCheck },
+  { key: 'payroll', to: '/payroll', label: 'Payroll', icon: Wallet },
   { key: 'mail', to: '/settings/email', label: 'Email', icon: Mail, superOnly: true },
   { key: 'invoiceTemplates', to: '/invoice-templates', label: 'Invoice templates', icon: FileCog, superOnly: true },
 ];
@@ -72,6 +74,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     link('invoiceTemplates'),
     link('mail'),
     link('attendance'),
+    link('payroll'),
     link('approvals'),
   ],
   hidden: [],

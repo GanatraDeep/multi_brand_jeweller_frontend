@@ -11,14 +11,15 @@ import { PayNow } from './PayNow';
 
 export const metadata: Metadata = { title: 'Your order', robots: { index: false } };
 
-const STEPS = ['CREATED', 'VERIFIED', 'PACKED', 'SHIPPED', 'COMPLETED'] as const;
+const STEPS = ['CREATED', 'VERIFIED', 'PACKED', 'SHIPPED', 'DELIVERED'] as const;
 const STEP_LABEL: Record<string, string> = {
   CREATED: 'Placed',
   PROCESSING: 'Preparing',
   VERIFIED: 'Confirmed',
   PACKED: 'Packed',
   SHIPPED: 'Shipped',
-  COMPLETED: 'Delivered',
+  DELIVERED: 'Delivered',
+  COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
 };
 const when = (iso: string) =>
@@ -41,7 +42,12 @@ export default async function OrderPage({
     throw e;
   });
   const cancelled = order.status === 'CANCELLED';
-  const reached = order.status === 'PROCESSING' ? 0 : STEPS.indexOf(order.status as (typeof STEPS)[number]);
+  const reached =
+    order.status === 'PROCESSING'
+      ? 0
+      : order.status === 'COMPLETED'
+        ? STEPS.length - 1
+        : STEPS.indexOf(order.status as (typeof STEPS)[number]);
   const upiQr = order.pay.upi?.link
     ? await QRCode.toString(order.pay.upi.link, { type: 'svg', margin: 1, width: 200 })
     : null;
@@ -75,9 +81,20 @@ export default async function OrderPage({
       {!cancelled && order.due > 0 && (
         <section className="mt-10 rounded-3xl border-2 border-brand/30 bg-brand-soft/40 p-6">
           <h2 className="font-display text-2xl">
-            {order.paymentMethod === 'COD' ? `Pay ${inr(order.due)} when it arrives` : `To pay: ${inr(order.due)}`}
+            {order.paymentMethod !== 'COD'
+              ? `To pay: ${inr(order.due)}`
+              : order.payNow > 0
+                ? `Pay ${inr(order.payNow)} now to confirm`
+                : `Pay ${inr(order.due)} when it arrives`}
           </h2>
-          {order.paymentMethod === 'RAZORPAY' && (
+          {order.paymentMethod === 'COD' && order.advance > 0 && (
+            <p className="mt-2 text-sm opacity-75">
+              {order.payNow > 0
+                ? `The remaining ${inr(order.due - order.payNow)} is paid when your order arrives.`
+                : `We have received your advance of ${inr(order.advance)}.`}
+            </p>
+          )}
+          {order.pay.razorpay && (
             <div className="mt-4 max-w-sm">
               <p className="mb-4 text-sm opacity-75">Your payment did not go through yet. You can try again now.</p>
               <PayNow order={order} brand={config.name} color={config.theme.colors.primary} />
@@ -109,7 +126,7 @@ export default async function OrderPage({
           )}
           {order.pay.bank && (
             <div className="mt-4 text-sm">
-              <p>Transfer {inr(order.due)} to:</p>
+              <p>Transfer {inr(order.payNow)} to:</p>
               <p className="mt-2 rounded-2xl bg-white p-4 font-mono whitespace-pre-line">{order.pay.bank}</p>
               <p className="mt-2 opacity-75">
                 Use <strong>{order.number}</strong> as the reference. We confirm the order once the money arrives.
@@ -177,6 +194,19 @@ export default async function OrderPage({
                     <br />
                     {a.phone}
                   </>
+                )}
+              </p>
+            </div>
+          )}
+          {(order.courier || order.trackingNumber) && (
+            <div>
+              <h3 className="text-xs font-semibold tracking-[0.18em] uppercase opacity-60">Shipment</h3>
+              <p className="mt-2 leading-relaxed">
+                {order.courier}
+                {order.trackingNumber && (
+                  <span className="block">
+                    Tracking number <span className="font-mono">{order.trackingNumber}</span>
+                  </span>
                 )}
               </p>
             </div>

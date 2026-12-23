@@ -1,4 +1,4 @@
-import type { CheckoutSettings, CheckoutSettingsInput, Storefront } from '@jeweller/api';
+import type { CheckoutSettings, CodAdvanceType, CheckoutSettingsInput, Storefront } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banknote, CreditCard, Landmark, Save, Smartphone, Truck } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -281,7 +281,40 @@ export function CheckoutTab({ storefront, canEdit }: { storefront: Storefront; c
             value={d.cod.maxOrder ?? undefined}
             onChange={(v) => set({ cod: { ...d.cod, maxOrder: v ?? null } })}
           />
+          <Field label="Advance before dispatch (partial COD)" hint="The rest is collected on delivery">
+            <select
+              className="input"
+              value={d.cod.advanceType}
+              onChange={(e) =>
+                set({
+                  cod: {
+                    ...d.cod,
+                    advanceType: e.target.value as CodAdvanceType,
+                    advanceValue: e.target.value === 'PERCENT' ? 20 : e.target.value === 'FIXED' ? 100 : 0,
+                  },
+                })
+              }
+            >
+              <option value="NONE">No advance, full amount on delivery</option>
+              <option value="PERCENT">A percentage of the order</option>
+              <option value="FIXED">A fixed amount</option>
+            </select>
+          </Field>
+          {d.cod.advanceType !== 'NONE' && (
+            <NumberField
+              label={d.cod.advanceType === 'PERCENT' ? 'Advance (%)' : 'Advance (₹)'}
+              min={1}
+              value={d.cod.advanceValue}
+              onChange={(v) => set({ cod: { ...d.cod, advanceValue: v ?? 0 } })}
+            />
+          )}
         </div>
+        {d.cod.advanceType !== 'NONE' && !d.razorpay.enabled && !d.upi.enabled && !d.bank.enabled && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Turn on Razorpay, UPI or bank transfer too, so buyers can pay the advance. Until then cash on delivery is
+            not offered.
+          </p>
+        )}
       </Method>
     </div>
   );

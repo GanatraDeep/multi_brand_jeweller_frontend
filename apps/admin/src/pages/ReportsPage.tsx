@@ -764,7 +764,7 @@ function SkuSales({ sku, from, to }: { sku: string; from: string; to: string }) 
   );
 }
 
-const STEPS = ['CREATED', 'PROCESSING', 'VERIFIED', 'PACKED', 'SHIPPED', 'COMPLETED'];
+const STEPS = ['CREATED', 'PROCESSING', 'VERIFIED', 'PACKED', 'SHIPPED', 'DELIVERED', 'COMPLETED'];
 
 function Staff({ from, to }: { from: string; to: string }) {
   const { scope } = useSession();

@@ -1,6 +1,13 @@
 'use client';
 
-import type { CheckoutInput, PayMethod, PlacedOrder, PublicCheckout, StoreOrder } from '@jeweller/api';
+import {
+  type CheckoutInput,
+  INDIAN_STATES,
+  type PayMethod,
+  type PlacedOrder,
+  type PublicCheckout,
+  type StoreOrder,
+} from '@jeweller/api';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
@@ -10,45 +17,6 @@ import { Summary } from '@/components/bag/Summary';
 import { useQuote } from '@/components/bag/useQuote';
 import { payWithRazorpay } from '@/lib/razorpay';
 import { inr, storeFetch } from '@/lib/storeClient';
-
-const STATES = [
-  'Andaman and Nicobar Islands',
-  'Andhra Pradesh',
-  'Arunachal Pradesh',
-  'Assam',
-  'Bihar',
-  'Chandigarh',
-  'Chhattisgarh',
-  'Dadra and Nagar Haveli and Daman and Diu',
-  'Delhi',
-  'Goa',
-  'Gujarat',
-  'Haryana',
-  'Himachal Pradesh',
-  'Jammu and Kashmir',
-  'Jharkhand',
-  'Karnataka',
-  'Kerala',
-  'Ladakh',
-  'Lakshadweep',
-  'Madhya Pradesh',
-  'Maharashtra',
-  'Manipur',
-  'Meghalaya',
-  'Mizoram',
-  'Nagaland',
-  'Odisha',
-  'Puducherry',
-  'Punjab',
-  'Rajasthan',
-  'Sikkim',
-  'Tamil Nadu',
-  'Telangana',
-  'Tripura',
-  'Uttar Pradesh',
-  'Uttarakhand',
-  'West Bengal',
-];
 
 const METHODS: Record<PayMethod, { title: string; note: string }> = {
   RAZORPAY: { title: 'Pay online', note: 'UPI apps, cards, net banking and wallets, through Razorpay' },
@@ -88,6 +56,8 @@ export function CheckoutForm({
   const bag = useBag();
   const router = useRouter();
   const [method, setMethod] = useState<PayMethod>(checkout.methods[0]!);
+  const { advanceMethods, advanceType, advanceValue } = checkout.cod;
+  const [advanceMethod, setAdvanceMethod] = useState<PayMethod | undefined>(advanceMethods[0]);
   const [contact, setContact] = useState({
     name: prefill?.name ?? '',
     email: prefill?.email ?? '',
@@ -113,6 +83,9 @@ export function CheckoutForm({
 
   const codBlocked = method === 'COD' && checkout.cod.maxOrder !== null && (quote?.total ?? 0) > checkout.cod.maxOrder;
 
+  const advance = method === 'COD' ? (quote?.advance ?? 0) : 0;
+  const payOnline = method === 'RAZORPAY' || (advance > 0 && advanceMethod === 'RAZORPAY');
+
   const place = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -121,6 +94,7 @@ export function CheckoutForm({
       items: bag.items.map((i) => ({ sku: i.sku, quantity: i.quantity })),
       code: quote?.coupon?.status === 'applied' ? bag.code : null,
       paymentMethod: method,
+      advanceMethod: advance > 0 ? advanceMethod : undefined,
       contact,
       address: {
         line1: address.line1,
@@ -266,7 +240,7 @@ export function CheckoutForm({
                   onChange={(e) => setAddress({ ...address, state: e.target.value })}
                 >
                   <option value="">Choose a state</option>
-                  {STATES.map((s) => (
+                  {INDIAN_STATES.map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>
@@ -298,11 +272,35 @@ export function CheckoutForm({
                       <span className="font-normal opacity-70"> (+{inr(checkout.cod.fee)})</span>
                     )}
                   </span>
-                  <span className="block text-sm opacity-70">{METHODS[m].note}</span>
+                  <span className="block text-sm opacity-70">
+                    {m === 'COD' && advanceType !== 'NONE'
+                      ? `Pay ${advanceType === 'PERCENT' ? `${advanceValue}%` : inr(advanceValue)} now and the rest when your order arrives`
+                      : METHODS[m].note}
+                  </span>
                 </span>
               </label>
             ))}
           </div>
+          {method === 'COD' && advanceMethods.length > 0 && (
+            <fieldset className="mt-4 rounded-2xl bg-stone-100 p-4">
+              <legend className="sr-only">How to pay the advance</legend>
+              <p className="text-sm font-medium">Pay the advance{advance > 0 ? ` of ${inr(advance)}` : ''} by</p>
+              <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                {advanceMethods.map((m) => (
+                  <label key={m} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="advance"
+                      className="accent-[var(--brand-primary)]"
+                      checked={advanceMethod === m}
+                      onChange={() => setAdvanceMethod(m)}
+                    />
+                    {METHODS[m].title}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {codBlocked && (
             <p className="mt-3 text-sm text-red-600">
               Cash on delivery is available on orders up to {inr(checkout.cod.maxOrder!)}.
@@ -351,11 +349,7 @@ export function CheckoutForm({
           disabled={busy || !quote || codBlocked}
           className="btn-store h-14 w-full disabled:opacity-50"
         >
-          {busy
-            ? 'Placing your order…'
-            : method === 'RAZORPAY'
-              ? `Pay ${quote ? inr(quote.total) : ''}`
-              : 'Place order'}
+          {busy ? 'Placing your order…' : payOnline ? `Pay ${quote ? inr(advance || quote.total) : ''}` : 'Place order'}
         </button>
         <p className="text-center text-xs opacity-60">By placing the order you agree to our terms and return policy.</p>
       </aside>

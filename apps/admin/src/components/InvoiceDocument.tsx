@@ -8,6 +8,7 @@ import {
 import type { CSSProperties, ReactNode } from 'react';
 import { formatDate, titleCase } from '../lib/format';
 import { rupeesInWords } from '../lib/words';
+import { FitBox } from './FitBox';
 import { cx } from './ui';
 
 export const DEFAULT_TEMPLATE_SETTINGS: InvoiceTemplateSettings = {
@@ -30,6 +31,9 @@ export const DEFAULT_TEMPLATE_SETTINGS: InvoiceTemplateSettings = {
   showCustomerContact: true,
   showSignature: true,
   showTerms: true,
+  itemsPerPage: 20,
+  rules: [],
+  rulesOn: 'every',
 };
 
 export const PAPER_WIDTH: Record<InvoiceTemplateSettings['paper'], string> = {
@@ -38,11 +42,14 @@ export const PAPER_WIDTH: Record<InvoiceTemplateSettings['paper'], string> = {
   THERMAL_80: '80mm',
 };
 
-/** CSS @page size for printing on the template's paper. */
+/** Page height and margin of the sheet papers, in millimetres. */
+const SHEET = { A4: { height: 297, margin: 10 }, A5: { height: 210, margin: 7 } };
+/** Taken off the paper height, so rounding never spills onto a blank page. */
+const TRIM_MM = 0.4;
+
+/** CSS @page size for printing on the template's paper. Sheets carry their own margins, so what you see is what prints. */
 export const pageCss = (paper: InvoiceTemplateSettings['paper']) =>
-  paper === 'THERMAL_80'
-    ? '@page { size: 80mm auto; margin: 3mm; }'
-    : `@page { size: ${paper}; margin: ${paper === 'A5' ? 8 : 12}mm; }`;
+  paper === 'THERMAL_80' ? '@page { size: 80mm auto; margin: 3mm; }' : `@page { size: ${paper}; margin: 0; }`;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -71,6 +78,7 @@ function prepare(inv: InvoiceDetail) {
     taxes,
     taxed,
     lines,
+    hasDiscount: lines.some((l) => toNumber(l.discount) > 0),
     qty: lines.reduce((a, l) => a + l.quantity, 0),
     paid: toNumber(inv.sale.amountPaid),
     regLabel: inv.seller.registrationLabel ?? 'GSTIN',
@@ -85,6 +93,31 @@ interface LayoutProps {
   p: Prepared;
   title: string;
   logo: string | null;
+  page: PageInfo;
+}
+
+/** The part of the invoice one sheet holds. */
+interface PageInfo {
+  lines: Prepared['lines'];
+  /** Items on the sheets before this one. */
+  before: number;
+  index: number;
+  count: number;
+  first: boolean;
+  last: boolean;
+}
+
+function paginate(lines: Prepared['lines'], perPage: number): PageInfo[] {
+  const size = Math.max(1, perPage);
+  const count = Math.max(1, Math.ceil(lines.length / size));
+  return Array.from({ length: count }, (_, index) => ({
+    lines: lines.slice(index * size, (index + 1) * size),
+    before: index * size,
+    index,
+    count,
+    first: index === 0,
+    last: index === count - 1,
+  }));
 }
 
 /**
@@ -105,32 +138,52 @@ export function InvoiceDocument({
   const p = prepare(inv);
   const logo = s.logo === 'custom' ? (s.logoUrl ?? null) : s.logo === 'brand' ? (inv.brand?.logoUrl ?? null) : null;
   const title = s.title || inv.title || (p.taxed ? 'Tax invoice' : 'Bill of supply');
-  const props = { inv, s, p, title, logo };
-  const style = { '--accent': s.accentColor, maxWidth: PAPER_WIDTH[s.paper] } as CSSProperties;
+  const font = s.font === 'serif' ? '[&_.hd]:font-display' : '[&_.hd]:font-sans [&_.hd]:font-semibold';
+  const style = { '--accent': s.accentColor } as CSSProperties;
+  if (l === 'THERMAL') {
+    return (
+      <article
+        style={{ ...style, maxWidth: PAPER_WIDTH[s.paper] }}
+        className={cx(
+          'invoice mx-auto w-full bg-white p-4 text-[11px] leading-snug text-ink-900 print:max-w-none print:p-0',
+          font,
+        )}
+      >
+        <Thermal inv={inv} s={s} p={p} title={title} logo={logo} page={paginate(p.lines, p.lines.length)[0]!} />
+      </article>
+    );
+  }
+  const paper = s.paper === 'A5' ? 'A5' : 'A4';
+  const Layout = l === 'MODERN' ? Modern : l === 'MINIMAL' ? Minimal : Classic;
   return (
-    <article
-      style={style}
-      className={cx(
-        'invoice mx-auto w-full bg-white text-ink-900 print:max-w-none',
-        s.font === 'serif' ? '[&_.hd]:font-display' : '[&_.hd]:font-sans [&_.hd]:font-semibold',
-        l === 'THERMAL'
-          ? 'p-4 text-[11px] leading-snug'
-          : s.paper === 'A5'
-            ? 'p-6 text-[11px]'
-            : 'p-8 text-[13px] sm:p-10',
-        'leading-relaxed print:p-0',
-      )}
-    >
-      {l === 'MODERN' ? (
-        <Modern {...props} />
-      ) : l === 'MINIMAL' ? (
-        <Minimal {...props} />
-      ) : l === 'THERMAL' ? (
-        <Thermal {...props} />
-      ) : (
-        <Classic {...props} />
-      )}
+    <article style={style} className={cx('invoice space-y-6 text-ink-900 print:space-y-0', font)}>
+      {paginate(p.lines, s.itemsPerPage).map((page) => (
+        <Sheet key={page.index} paper={paper} last={page.last}>
+          <Layout inv={inv} s={s} p={p} title={title} logo={logo} page={page} />
+        </Sheet>
+      ))}
     </article>
+  );
+}
+
+/**
+ * One sheet of paper at its real size. Its content is shrunk just enough to fit, so the chosen number of SKUs
+ * always lands on one page however long the address, totals or rules are.
+ */
+function Sheet({ paper, last, children }: { paper: 'A4' | 'A5'; last: boolean; children: ReactNode }) {
+  const { height, margin } = SHEET[paper];
+  return (
+    <div
+      className={cx('mx-auto bg-white shadow-card print:shadow-none', !last && 'break-after-page')}
+      style={{ width: PAPER_WIDTH[paper], minHeight: `${height - TRIM_MM}mm`, padding: `${margin}mm` }}
+    >
+      <FitBox
+        heightMm={height - TRIM_MM - margin * 2}
+        className={cx('flex flex-col leading-snug', paper === 'A5' ? 'text-[10.5px]' : 'text-[12px]')}
+      >
+        {children}
+      </FitBox>
+    </div>
   );
 }
 
@@ -139,10 +192,10 @@ function Seller({ inv, s, p, logo, compact }: LayoutProps & { compact?: boolean 
   return (
     <div className="flex min-w-0 gap-3">
       {logo && (
-        <img src={logo} alt="" className={cx('shrink-0 rounded-lg object-contain', compact ? 'size-10' : 'size-14')} />
+        <img src={logo} alt="" className={cx('shrink-0 rounded-lg object-contain', compact ? 'size-10' : 'size-12')} />
       )}
       <div className="min-w-0">
-        <p className={cx('hd leading-tight', compact ? 'text-lg' : 'text-2xl')}>{x.name}</p>
+        <p className={cx('hd leading-tight', compact ? 'text-lg' : 'text-xl')}>{x.name}</p>
         {x.brand && x.brand !== x.name && <p className="opacity-70">{inv.brand?.name ?? x.brand}</p>}
         {x.address && <p className="mt-1 whitespace-pre-line opacity-80">{x.address}</p>}
         <p className="opacity-80">{[x.state, x.phone, x.email].filter(Boolean).join(' · ')}</p>
@@ -181,7 +234,7 @@ function BillTo({ inv, s, p }: LayoutProps) {
 function Supply({ inv, p }: LayoutProps) {
   if (!p.taxed && !inv.placeOfSupply) return null;
   return (
-    <div className="sm:text-right">
+    <div className="text-right">
       <Caption>Place of supply</Caption>
       <p className="mt-1 font-medium">{inv.placeOfSupply ?? '—'}</p>
       {p.taxed && <p className="text-ink-600">{p.taxes.map((t) => `${t.name} ${t.rate}%`).join(' + ')}</p>}
@@ -195,48 +248,72 @@ function Caption({ children, className }: { children: ReactNode; className?: str
   );
 }
 
-function Items({ inv, s, p, headClass, rowClass }: LayoutProps & { headClass?: string; rowClass?: string }) {
+function Items({ inv, s, p, page, headClass, rowClass }: LayoutProps & { headClass?: string; rowClass?: string }) {
   const cols = s.showTaxColumns && p.taxed;
+  const discount = s.showDiscount || p.hasDiscount;
+  const num = 'py-[5px] pr-2 text-right whitespace-nowrap tabular-nums';
+  const labels = 3 + (s.showSku ? 1 : 0) + (s.showHsn ? 1 : 0);
   return (
     <table className="w-full border-collapse">
       <thead>
-        <tr className={cx('text-left text-[10px] tracking-wider uppercase', headClass)}>
-          <th className="py-2 pr-2 pl-1 font-semibold">#</th>
-          <th className="py-2 pr-2 font-semibold">Item</th>
-          {s.showHsn && <th className="py-2 pr-2 font-semibold">HSN</th>}
-          <th className="py-2 pr-2 text-right font-semibold">Qty</th>
-          <th className="py-2 pr-2 text-right font-semibold">Rate</th>
-          {s.showDiscount && <th className="py-2 pr-2 text-right font-semibold">Disc.</th>}
-          {cols && <th className="py-2 pr-2 text-right font-semibold">Taxable</th>}
-          {cols && <th className="py-2 pr-2 text-right font-semibold">Tax</th>}
-          <th className="py-2 pr-1 text-right font-semibold">Amount</th>
+        <tr className={cx('text-left text-[10px] tracking-wider whitespace-nowrap uppercase', headClass)}>
+          <th className="py-1.5 pr-2 pl-1 font-semibold">#</th>
+          {s.showSku && <th className="py-1.5 pr-2 font-semibold">SKU</th>}
+          <th className="w-full py-1.5 pr-2 font-semibold">Item</th>
+          {s.showHsn && <th className="py-1.5 pr-2 font-semibold">HSN</th>}
+          <th className="py-1.5 pr-2 text-right font-semibold">Qty</th>
+          <th className="py-1.5 pr-2 text-right font-semibold">Rate</th>
+          {discount && <th className="py-1.5 pr-2 text-right font-semibold">Disc.</th>}
+          {cols && <th className="py-1.5 pr-2 text-right font-semibold">Taxable</th>}
+          {cols && <th className="py-1.5 pr-2 text-right font-semibold">Tax</th>}
+          <th className="py-1.5 pr-1 text-right font-semibold">Amount</th>
         </tr>
       </thead>
       <tbody>
-        {p.lines.map((l, n) => (
-          <tr key={l.id} className={cx('align-top', rowClass ?? 'border-b border-ink-100')}>
-            <td className="py-2 pr-2 pl-1 text-ink-500">{n + 1}</td>
-            <td className="py-2 pr-2">
-              <p className="font-medium">{l.productName}</p>
-              {s.showSku && <p className="font-mono text-[10px] text-ink-500">{l.sku}</p>}
-            </td>
-            {s.showHsn && <td className="py-2 pr-2 font-mono text-[11px]">{inv.seller.hsnCode}</td>}
-            <td className="py-2 pr-2 text-right tabular-nums">{l.quantity}</td>
-            <td className="py-2 pr-2 text-right tabular-nums">{formatInr(l.unitPrice)}</td>
-            {s.showDiscount && <td className="py-2 pr-2 text-right tabular-nums">{formatInr(l.discount)}</td>}
-            {cols && <td className="py-2 pr-2 text-right tabular-nums">{formatInr(l.taxable)}</td>}
-            {cols && <td className="py-2 pr-2 text-right tabular-nums">{formatInr(l.tax)}</td>}
-            <td className="py-2 pr-1 text-right font-medium tabular-nums">{formatInr(l.amount)}</td>
+        {page.lines.map((l, n) => (
+          <tr key={l.id} className={rowClass ?? 'border-b border-ink-100'}>
+            <td className="py-[5px] pr-2 pl-1 text-ink-500 tabular-nums">{page.before + n + 1}</td>
+            {s.showSku && <td className="py-[5px] pr-2 font-mono text-[11px] whitespace-nowrap">{l.sku}</td>}
+            <td className="max-w-0 truncate py-[5px] pr-2 font-medium">{l.productName}</td>
+            {s.showHsn && <td className="py-[5px] pr-2 font-mono text-[11px]">{inv.seller.hsnCode}</td>}
+            <td className={num}>{l.quantity}</td>
+            <td className={num}>{formatInr(l.unitPrice)}</td>
+            {discount && <td className={num}>{toNumber(l.discount) > 0 ? formatInr(l.discount) : '—'}</td>}
+            {cols && <td className={num}>{formatInr(l.taxable)}</td>}
+            {cols && <td className={num}>{formatInr(l.tax)}</td>}
+            <td className={cx(num, 'pr-1 font-medium')}>{formatInr(l.amount)}</td>
           </tr>
         ))}
       </tbody>
+      {page.count > 1 && (
+        <tfoot>
+          <tr className="border-t border-ink-300 text-ink-700">
+            <td className="py-1.5 pl-1" colSpan={labels - 1}>
+              {page.last ? 'This page' : `This page, continued on page ${page.index + 2}`}
+            </td>
+            <td className={cx(num, 'font-medium')}>{page.lines.reduce((a, l) => a + l.quantity, 0)}</td>
+            <td className={cx(num, 'pr-1 font-medium')} colSpan={2 + (discount ? 1 : 0) + (cols ? 2 : 0)}>
+              {formatInr(page.lines.reduce((a, l) => a + l.amount, 0))}
+            </td>
+          </tr>
+        </tfoot>
+      )}
     </table>
   );
 }
 
 function Totals({ inv, s, p, accentRule }: LayoutProps & { accentRule?: boolean }) {
+  const discount = toNumber(inv.sale.discountTotal);
+  const delivery = toNumber(inv.sale.shippingTotal ?? 0);
   return (
     <dl className="space-y-1 tabular-nums">
+      {(discount > 0 || delivery > 0) && (
+        <>
+          <Row label="Items" value={formatInr(inv.sale.subtotal)} />
+          {discount > 0 && <Row label="Discount" value={`−${formatInr(discount)}`} />}
+          {delivery > 0 && <Row label="Delivery" value={formatInr(delivery)} />}
+        </>
+      )}
       {p.taxed && (
         <>
           <Row label="Taxable value" value={formatInr(inv.taxableValue)} />
@@ -258,7 +335,11 @@ function Totals({ inv, s, p, accentRule }: LayoutProps & { accentRule?: boolean 
             label={`Paid${p.paid > 0 && inv.sale.paymentMethod ? ` (${titleCase(inv.sale.paymentMethod)})` : ''}`}
             value={formatInr(p.paid)}
           />
-          <Row label="Balance due" value={formatInr(inv.amountDue)} strong={inv.amountDue > 0} />
+          <Row
+            label={inv.sale.isCod && inv.amountDue > 0 ? 'Pay on delivery' : 'Balance due'}
+            value={formatInr(inv.amountDue)}
+            strong={inv.amountDue > 0}
+          />
         </>
       )}
     </dl>
@@ -288,20 +369,66 @@ function Notes({ inv, s, p }: LayoutProps) {
   );
 }
 
-function Footer({ inv, s }: LayoutProps) {
+/** Rules on each sheet, terms and signature after the last item, and the page number. */
+function Footer({ inv, s, page }: LayoutProps) {
   const terms = s.footerNote || inv.seller.terms;
-  if (!s.showTerms && !s.showSignature) return null;
+  const rules = s.rules.filter((r) => r.show && (r.title || r.text));
   return (
-    <footer className="mt-10 flex flex-wrap items-end justify-between gap-6 border-t border-ink-200 pt-5 text-[11px] text-ink-500">
-      <p className="max-w-md whitespace-pre-line">{s.showTerms ? (terms ?? 'Thank you for your business.') : ''}</p>
-      {s.showSignature && (
-        <div className="text-right">
-          <div className="mb-1 h-10" />
-          <p className="border-t border-ink-300 pt-1 font-medium text-ink-700">For {inv.seller.name}</p>
-          <p>{s.signatureLabel}</p>
-        </div>
+    <div className="mt-auto pt-5 text-[11px]">
+      {rules.length > 0 && (page.last || s.rulesOn === 'every') && (
+        <section
+          className={cx(
+            'grid gap-x-6 gap-y-2 rounded-lg border border-ink-300 px-3 py-2.5',
+            rules.length > 1 && 'grid-cols-2',
+          )}
+        >
+          {rules.map((r, i) => (
+            <div key={i} className="break-words">
+              {r.title && <p className="font-semibold">{r.title}</p>}
+              {r.text && <p className="whitespace-pre-line text-ink-700">{r.text}</p>}
+            </div>
+          ))}
+        </section>
       )}
-    </footer>
+      {page.last && (s.showTerms || s.showSignature) && (
+        <footer className="mt-3 flex items-end justify-between gap-6 text-ink-500">
+          <p className="max-w-md whitespace-pre-line">{s.showTerms ? (terms ?? 'Thank you for your business.') : ''}</p>
+          {s.showSignature && (
+            <div className="shrink-0 text-right">
+              <div className="h-9" />
+              <p className="border-t border-ink-300 pt-1 font-medium text-ink-700">For {inv.seller.name}</p>
+              <p>{s.signatureLabel}</p>
+            </div>
+          )}
+        </footer>
+      )}
+      {page.count > 1 && (
+        <p className="mt-2 flex justify-between border-t border-ink-200 pt-1.5 text-[10px] text-ink-500">
+          <span>{inv.number}</span>
+          <span>
+            Page {page.index + 1} of {page.count}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The short heading on every sheet after the first. */
+function RunningHead({ inv, title, page }: LayoutProps) {
+  return (
+    <header className="flex items-end justify-between gap-6 border-b-2 pb-2" style={{ borderColor: 'var(--accent)' }}>
+      <p>
+        <span className="hd text-base">{inv.seller.name}</span>
+        <span className="block text-ink-600">Bill to {inv.billTo.name}</span>
+      </p>
+      <p className="text-right">
+        <span className="font-mono font-medium">{inv.number}</span>
+        <span className="block text-ink-600">
+          {title} · {formatDate(inv.invoiceDate)} · Page {page.index + 1} of {page.count}
+        </span>
+      </p>
+    </header>
   );
 }
 
@@ -319,51 +446,69 @@ function Meta({ inv, title, right }: LayoutProps & { right?: boolean }) {
 }
 
 function Classic(props: LayoutProps) {
+  const { first, last } = props.page;
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-ink-900 pb-5">
-        <Seller {...props} />
-        <Meta {...props} right />
-      </header>
-      <section className="grid gap-6 border-b border-ink-200 py-5 sm:grid-cols-2">
-        <BillTo {...props} />
-        <Supply {...props} />
-      </section>
-      <div className="mt-5">
+      {first ? (
+        <>
+          <header className="flex items-start justify-between gap-6 border-b-2 border-ink-900 pb-3">
+            <Seller {...props} />
+            <Meta {...props} right />
+          </header>
+          <section className="grid grid-cols-2 gap-6 border-b border-ink-200 py-3">
+            <BillTo {...props} />
+            <Supply {...props} />
+          </section>
+        </>
+      ) : (
+        <RunningHead {...props} />
+      )}
+      <div className="mt-2">
         <Items {...props} headClass="border-b border-ink-300 text-ink-500" />
       </div>
-      <section className="mt-5 grid gap-6 sm:grid-cols-[1fr_16rem]">
-        <Notes {...props} />
-        <Totals {...props} />
-      </section>
+      {last && (
+        <section className="mt-3 grid grid-cols-[1fr_16rem] gap-6">
+          <Notes {...props} />
+          <Totals {...props} />
+        </section>
+      )}
       <Footer {...props} />
     </>
   );
 }
 
 function Modern(props: LayoutProps) {
+  const { first, last } = props.page;
   return (
     <>
-      <header
-        className="-mx-8 -mt-8 flex flex-wrap items-start justify-between gap-6 px-8 py-7 text-white sm:-mx-10 sm:-mt-10 sm:px-10 print:mx-0 print:mt-0 print:px-6"
-        style={{ background: 'var(--accent)', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
-      >
-        <Seller {...props} />
-        <div className="text-right">
-          <p className="text-[11px] font-semibold tracking-[0.2em] uppercase opacity-80">{props.title}</p>
-          <p className="mt-1 font-mono text-xl font-medium">{props.inv.number}</p>
-          <p className="opacity-80">{formatDate(props.inv.invoiceDate)}</p>
+      {first ? (
+        <>
+          <header
+            className="flex items-start justify-between gap-6 rounded-xl px-5 py-4 text-white"
+            style={{ background: 'var(--accent)', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+          >
+            <Seller {...props} />
+            <div className="shrink-0 text-right">
+              <p className="text-[11px] font-semibold tracking-[0.2em] uppercase opacity-80">{props.title}</p>
+              <p className="mt-1 font-mono text-lg font-medium">{props.inv.number}</p>
+              <p className="opacity-80">{formatDate(props.inv.invoiceDate)}</p>
+            </div>
+          </header>
+          <section className="grid grid-cols-3 gap-6 py-3">
+            <BillTo {...props} />
+            <div>
+              <Caption>Order</Caption>
+              <p className="mt-1 font-medium">{props.inv.sale.number}</p>
+              {props.inv.brand && <p className="text-ink-600">{props.inv.brand.name}</p>}
+            </div>
+            <Supply {...props} />
+          </section>
+        </>
+      ) : (
+        <div className="mb-3">
+          <RunningHead {...props} />
         </div>
-      </header>
-      <section className="grid gap-6 py-6 sm:grid-cols-3">
-        <BillTo {...props} />
-        <div>
-          <Caption>Order</Caption>
-          <p className="mt-1 font-medium">{props.inv.sale.number}</p>
-          {props.inv.brand && <p className="text-ink-600">{props.inv.brand.name}</p>}
-        </div>
-        <Supply {...props} />
-      </section>
+      )}
       <div className="overflow-hidden rounded-xl ring-1 ring-ink-100">
         <Items
           {...props}
@@ -371,41 +516,54 @@ function Modern(props: LayoutProps) {
           rowClass="border-b border-ink-100 last:border-0 even:bg-ink-50/60"
         />
       </div>
-      <section className="mt-6 grid gap-6 sm:grid-cols-[1fr_17rem]">
-        <Notes {...props} />
-        <div className="rounded-xl bg-ink-50 p-4 [print-color-adjust:exact]">
-          <Totals {...props} accentRule />
-        </div>
-      </section>
+      {last && (
+        <section className="mt-3 grid grid-cols-[1fr_17rem] gap-6">
+          <Notes {...props} />
+          <div className="rounded-xl bg-ink-50 p-3 [print-color-adjust:exact]">
+            <Totals {...props} accentRule />
+          </div>
+        </section>
+      )}
       <Footer {...props} />
     </>
   );
 }
 
 function Minimal(props: LayoutProps) {
+  const { first, last } = props.page;
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-6 pb-8">
-        <Seller {...props} />
-        <div className="text-right">
-          <p className="hd text-3xl" style={{ color: 'var(--accent)' }}>
-            {props.title}
-          </p>
-          <p className="font-mono">{props.inv.number}</p>
-          <p className="text-ink-500">
-            {formatDate(props.inv.invoiceDate)} · {props.inv.sale.number}
-          </p>
+      {first ? (
+        <>
+          <header className="flex items-end justify-between gap-6 pb-4">
+            <Seller {...props} />
+            <div className="shrink-0 text-right">
+              <p className="hd text-2xl" style={{ color: 'var(--accent)' }}>
+                {props.title}
+              </p>
+              <p className="font-mono">{props.inv.number}</p>
+              <p className="text-ink-500">
+                {formatDate(props.inv.invoiceDate)} · {props.inv.sale.number}
+              </p>
+            </div>
+          </header>
+          <section className="grid grid-cols-2 gap-6 pb-4">
+            <BillTo {...props} />
+            <Supply {...props} />
+          </section>
+        </>
+      ) : (
+        <div className="mb-3">
+          <RunningHead {...props} />
         </div>
-      </header>
-      <section className="grid gap-6 pb-8 sm:grid-cols-2">
-        <BillTo {...props} />
-        <Supply {...props} />
-      </section>
+      )}
       <Items {...props} headClass="text-ink-400" rowClass="border-t border-ink-100" />
-      <section className="mt-8 grid gap-6 sm:grid-cols-[1fr_15rem]">
-        <Notes {...props} />
-        <Totals {...props} accentRule />
-      </section>
+      {last && (
+        <section className="mt-4 grid grid-cols-[1fr_15rem] gap-6">
+          <Notes {...props} />
+          <Totals {...props} accentRule />
+        </section>
+      )}
       <Footer {...props} />
     </>
   );
@@ -455,6 +613,12 @@ function Thermal({ inv, s, p, title, logo }: LayoutProps) {
         ))}
       </div>
       <div className={cx('mt-2 space-y-0.5 pt-2', dash)}>
+        {toNumber(inv.sale.discountTotal) > 0 && (
+          <Line label="Discount" value={`−${formatInr(inv.sale.discountTotal)}`} />
+        )}
+        {toNumber(inv.sale.shippingTotal ?? 0) > 0 && (
+          <Line label="Delivery" value={formatInr(inv.sale.shippingTotal)} />
+        )}
         {p.taxed && (
           <>
             <Line label="Taxable" value={formatInr(inv.taxableValue)} />
@@ -475,6 +639,14 @@ function Thermal({ inv, s, p, title, logo }: LayoutProps) {
         )}
       </div>
       {s.showAmountInWords && <p className={cx('mt-2 pt-2 italic', dash)}>{rupeesInWords(toNumber(inv.total))}</p>}
+      {s.rules
+        .filter((x) => x.show && (x.title || x.text))
+        .map((x, i) => (
+          <div key={i} className={cx('mt-2 pt-2 text-center', dash)}>
+            <p className="font-sans font-bold">{x.title}</p>
+            <p className="whitespace-pre-line">{x.text}</p>
+          </div>
+        ))}
       <p className={cx('mt-2 pt-2 text-center', dash)}>
         {(s.showTerms && (s.footerNote || x.terms)) || 'Thank you! Visit again.'}
       </p>

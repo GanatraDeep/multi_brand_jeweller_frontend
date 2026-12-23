@@ -52,6 +52,13 @@ import type {
   SaleDetail,
   SaleInput,
   SaleStatus,
+  SaleQuote,
+  SaleQuoteInput,
+  SaleSummary,
+  SaleUpdateInput,
+  SourceGroup,
+  Sticker,
+  StickerTemplate,
   StaffUser,
   ProductStatus,
   ApprovalRequest,
@@ -490,17 +497,54 @@ export function createApiClient(opts: ClientOptions) {
     },
     sales: {
       list: (
-        q: { status?: SaleStatus; storefrontId?: string; search?: string; page?: number; pageSize?: number } = {},
+        q: {
+          status?: SaleStatus;
+          storefrontId?: string;
+          source?: SourceGroup;
+          cod?: boolean;
+          from?: string;
+          to?: string;
+          search?: string;
+          page?: number;
+          pageSize?: number;
+        } = {},
       ) => request<Paged<Sale>>('GET', '/admin/sales', undefined, q),
       get: (id: string) => request<SaleDetail>('GET', `/admin/sales/${id}`),
       recordPayment: (id: string, companyId: string, body: PaymentInput) =>
         request<SaleDetail>('POST', `/admin/sales/${id}/payments`, { ...body, companyId }),
       create: (body: SaleInput) => request<SaleDetail>('POST', '/admin/sales', body),
+      /** Prices an order without saving it. */
+      quote: (body: SaleQuoteInput) => request<SaleQuote>('POST', '/admin/sales/quote', body),
+      /** Sales by source and brand. */
+      summary: (q: ReportRange = {}) => request<SaleSummary>('GET', '/admin/sales/summary', undefined, q),
+      update: (id: string, companyId: string, body: SaleUpdateInput) =>
+        request<SaleDetail>('PATCH', `/admin/sales/${id}`, { ...body, companyId }),
       /** companyId: the order's company (needed when viewing "All brands"). */
       advance: (id: string, companyId: string, status: SaleStatus, note?: string) =>
         request<SaleDetail>('PATCH', `/admin/sales/${id}/status`, { companyId, status, note }),
       cancel: (id: string, companyId: string, reason?: string) =>
         request<SaleDetail>('POST', `/admin/sales/${id}/cancel`, { companyId, reason }),
+    },
+    shipping: {
+      /** Delivery orders with everything their sticker prints. */
+      stickers: (
+        q: {
+          /** Comma-separated order ids; the other filters are then ignored. */
+          ids?: string;
+          show?: 'pending' | 'printed' | 'all';
+          storefrontId?: string;
+          search?: string;
+          page?: number;
+          pageSize?: number;
+        } = {},
+      ) => request<Paged<Sticker>>('GET', '/admin/shipping/stickers', undefined, q),
+      markPrinted: (ids: string[]) => request<{ printed: number }>('POST', '/admin/shipping/stickers/printed', { ids }),
+      templates: () => request<StickerTemplate[]>('GET', '/admin/shipping/templates'),
+      createTemplate: (body: Pick<StickerTemplate, 'name' | 'config'> & Partial<Omit<StickerTemplate, 'id'>>) =>
+        request<StickerTemplate>('POST', '/admin/shipping/templates', body),
+      updateTemplate: (id: string, body: Partial<Omit<StickerTemplate, 'id'>>) =>
+        request<StickerTemplate>('PATCH', `/admin/shipping/templates/${id}`, body),
+      removeTemplate: (id: string) => request<void>('DELETE', `/admin/shipping/templates/${id}`),
     },
     store: {
       config: () => request<StoreConfig>('GET', '/store/config'),

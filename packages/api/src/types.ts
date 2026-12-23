@@ -8,8 +8,11 @@ export type PriceDisplay = 'ACTUAL_AND_DISCOUNTED' | 'DISCOUNTED_ONLY' | 'ACTUAL
 export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 export type PaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'CREDIT' | 'OTHER';
 export type PaymentStatus = 'PAID' | 'PARTIAL' | 'PENDING' | 'ON_HOLD';
-export type SaleSource = 'ERP' | 'WEBSITE' | 'DESKTOP_APP' | 'PHONE' | 'MANUAL';
-export type SaleStatus = 'CREATED' | 'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+export type SaleSource = 'ERP' | 'WEBSITE' | 'DESKTOP_APP' | 'PHONE' | 'MANUAL' | 'VIDEO_CALL' | 'OFFLINE';
+/** Sources as people pick and compare them; older ERP and MANUAL orders count as OFFLINE. */
+export type SourceGroup = 'DESKTOP_APP' | 'WEBSITE' | 'VIDEO_CALL' | 'PHONE' | 'OFFLINE';
+export type SaleStatus =
+  'CREATED' | 'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED';
 
 export interface Paged<T> {
   items: T[];
@@ -96,6 +99,17 @@ export interface InvoiceTemplateSettings {
   showCustomerContact: boolean;
   showSignature: boolean;
   showTerms: boolean;
+  /** A4 and A5: SKUs on each page. */
+  itemsPerPage: number;
+  /** Fixed rules such as "No return", printed at the foot of the page. */
+  rules: InvoiceRule[];
+  rulesOn: 'every' | 'last';
+}
+
+export interface InvoiceRule {
+  title: string;
+  text: string;
+  show: boolean;
 }
 
 export interface InvoiceTemplate {
@@ -184,6 +198,9 @@ export interface InvoiceDetail extends Invoice {
     saleDate: string;
     subtotal: Decimal;
     discountTotal: Decimal;
+    shippingTotal: Decimal;
+    isCod: boolean;
+    orderDiscountAmount: Decimal;
     paymentMethod: PaymentMethod | null;
     storefront: { name: string } | null;
     items: {
@@ -547,11 +564,101 @@ export interface SaleInput {
   customerId?: string;
   customer?: { name: string; phone?: string; email?: string };
   saleDate?: string;
-  items: { sku: string; quantity: number; unitPrice?: number; discount?: number }[];
+  items: { sku: string; quantity: number; unitPrice?: number; discount?: number; discountPercent?: number }[];
+  orderDiscount?: OrderDiscountInput;
+  /** A coupon of the chosen brand. */
+  couponCode?: string;
+  /** Also apply the brand's running automatic offers. */
+  applyOffers?: boolean;
+  shippingAddress?: DeliveryAddress;
+  shippingCharge?: number;
+  isCod?: boolean;
+  /** The part of a COD order agreed to be paid before dispatch. */
+  advanceAmount?: number;
   amountPaid?: number;
   paymentMethod?: PaymentMethod;
   salesPersonId?: string;
   notes?: string;
+}
+
+export interface OrderDiscountInput {
+  type: 'PERCENT' | 'FIXED';
+  value: number;
+  reason?: string;
+}
+
+export interface DeliveryAddress {
+  name?: string;
+  phone?: string;
+  line1: string;
+  line2?: string;
+  landmark?: string;
+  city: string;
+  state: string;
+  pincode: string;
+}
+
+export type SaleQuoteInput = Pick<
+  SaleInput,
+  | 'companyId'
+  | 'storefrontId'
+  | 'customerId'
+  | 'items'
+  | 'orderDiscount'
+  | 'couponCode'
+  | 'applyOffers'
+  | 'shippingCharge'
+> & { customerPhone?: string };
+
+/** An order priced by the server without saving it. */
+export interface SaleQuote {
+  subtotal: number;
+  lineDiscount: number;
+  applied: { id: string; name: string; code: string | null; amount: number; freeShipping: boolean }[];
+  coupon: { code: string; status: 'applied' | 'invalid' | 'not_eligible' | 'not_better'; message: string } | null;
+  orderDiscount: number;
+  discountTotal: number;
+  shipping: number;
+  total: number;
+  lines: {
+    sku: string;
+    name?: string;
+    attributes: Record<string, string>;
+    imageUrl: string | null;
+    /** Null when stock is not tracked. */
+    stock: number | null;
+    listPrice: number | null;
+    quantity: number;
+    unitPrice: number | null;
+    discount: number;
+    lineTotal: number;
+    issue: string | null;
+  }[];
+}
+
+export interface SaleUpdateInput {
+  source?: SourceGroup;
+  shippingAddress?: DeliveryAddress;
+  courier?: string | null;
+  trackingNumber?: string | null;
+  packageCount?: number;
+  packageWeight?: number | null;
+}
+
+export interface SaleSums {
+  orders: number;
+  pieces: number;
+  total: number;
+  collected: number;
+}
+
+export interface SaleSummary {
+  from: string;
+  to: string;
+  totals: SaleSums;
+  /** Best seller first. */
+  sources: ({ source: SourceGroup } & SaleSums)[];
+  brands: ({ storefrontId: string | null; name: string; bySource: Record<SourceGroup, SaleSums> } & SaleSums)[];
 }
 
 export interface Sale {
@@ -574,23 +681,27 @@ export interface Sale {
   notes: string | null;
   /** Website orders: delivery (and COD) charge, address and codes used. */
   shippingTotal?: Decimal;
-  shippingAddress?: {
-    name?: string;
-    phone?: string;
-    line1: string;
-    line2?: string;
-    landmark?: string;
-    city: string;
-    state: string;
-    pincode: string;
-  } | null;
+  shippingAddress?: DeliveryAddress | null;
   discountCodes?: string[];
   paymentProvider?: string | null;
+  /** Set on orders placed on a website. */
+  accessToken?: string | null;
+  isCod: boolean;
+  advanceAmount: Decimal;
+  orderDiscountType: 'PERCENT' | 'FIXED' | null;
+  orderDiscountValue: Decimal | null;
+  orderDiscountAmount: Decimal;
+  orderDiscountReason: string | null;
+  courier: string | null;
+  trackingNumber: string | null;
+  packageCount: number;
+  packageWeight: Decimal | null;
+  stickerPrintedAt: string | null;
   _count?: { items: number };
 }
 
 export interface SaleDetail extends Sale {
-  customer: { name: string; phone: string | null; email: string | null } | null;
+  customer: { name: string; phone: string | null; email: string | null; address: string | null } | null;
   items: {
     id: string;
     sku: string;
@@ -605,6 +716,12 @@ export interface SaleDetail extends Sale {
   events: { id: string; status: SaleStatus; note: string | null; createdAt: string; user: { name: string } | null }[];
   createdBy: { name: string } | null;
   invoice: { id: string; number: string } | null;
+  /** Offers used on the order. */
+  redemptions: {
+    id: string;
+    amount: Decimal;
+    discount: { name: string; code: string | null; type: 'PERCENT' | 'FIXED' | 'FREE_SHIPPING' };
+  }[];
 }
 
 export interface Dashboard {
@@ -839,6 +956,84 @@ export interface LabelTemplate {
   updatedAt: string;
 }
 
+// ── Shipping stickers ──
+
+export type StickerBlockKey =
+  'brand' | 'to' | 'from' | 'payment' | 'order' | 'barcode' | 'courier' | 'items' | 'parcel' | 'text';
+
+export interface StickerBlock {
+  id: string;
+  key: StickerBlockKey;
+  show: boolean;
+  /** Text size in points; for the barcode, bar height in millimetres. */
+  size: number;
+  bold: boolean;
+  align: 'left' | 'center' | 'right';
+  /** Two half-width blocks in a row sit side by side. */
+  half: boolean;
+  frame: 'none' | 'line' | 'box' | 'solid';
+  title: string;
+  text: string;
+}
+
+export interface StickerConfig {
+  widthMm: number;
+  heightMm: number;
+  /** roll = one sticker per page; a4 = a grid on A4 sheets. */
+  sheet: 'roll' | 'a4';
+  columns: number;
+  paddingMm: number;
+  border: boolean;
+  font: 'sans' | 'serif' | 'mono';
+  barcodeOf: 'tracking' | 'order';
+  blocks: StickerBlock[];
+}
+
+export interface StickerTemplate {
+  id: string;
+  name: string;
+  config: StickerConfig;
+  /** Brands that print with this design; the default covers the rest. */
+  storefrontIds: string[];
+  isDefault: boolean;
+}
+
+/** Everything a shipping sticker prints, taken from the order. */
+export interface Sticker {
+  id: string;
+  companyId: string;
+  number: string;
+  date: string;
+  status: SaleStatus;
+  storefrontId: string | null;
+  brand: { name: string; logoUrl: string | null };
+  to: {
+    name: string;
+    phone: string | null;
+    line1: string;
+    line2: string | null;
+    landmark: string | null;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+  from: { name: string; address: string | null; state: string | null; phone: string | null; gstin: string | null };
+  isCod: boolean;
+  total: number;
+  due: number;
+  /** What the courier collects at the door. */
+  collect: number;
+  courier: string | null;
+  trackingNumber: string | null;
+  packageCount: number;
+  packageWeight: number | null;
+  /** The first few SKUs; `skus` and `pieces` cover them all. */
+  items: { sku: string; name: string; quantity: number }[];
+  skus: number;
+  pieces: number;
+  printedAt: string | null;
+}
+
 // ── Media, payments, customers ──
 
 export interface StoredImage {
@@ -1055,7 +1250,8 @@ export interface MailAccountInput {
   isEnabled?: boolean;
 }
 
-export type OrderEmailStage = 'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+export type OrderEmailStage =
+  'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED';
 
 export interface MailOverview {
   accounts: MailAccount[];

@@ -121,12 +121,7 @@ export function InvoicePage() {
         </Link>
       </div>
       <div className="card overflow-x-auto bg-ink-50 p-4 sm:p-6">
-        <div
-          className="mx-auto shadow-card"
-          style={{
-            maxWidth: PAPER_WIDTH[(picked?.settings ?? inv.template?.settings ?? DEFAULT_TEMPLATE_SETTINGS).paper],
-          }}
-        >
+        <div className="mx-auto w-fit max-sm:mx-0">
           <InvoiceDocument invoice={inv} layout={picked?.layout} settings={picked?.settings} />
         </div>
       </div>
@@ -168,7 +163,7 @@ export function InvoicePrintPage() {
         </button>
       </div>
       <style>{pageCss(settings.paper)}</style>
-      <div className="mx-auto shadow-pop print:shadow-none" style={{ maxWidth: PAPER_WIDTH[settings.paper] }}>
+      <div className="mx-auto" style={{ width: PAPER_WIDTH[settings.paper] }}>
         {inv ? (
           <InvoiceDocument invoice={inv} layout={picked?.layout} settings={picked?.settings} />
         ) : (

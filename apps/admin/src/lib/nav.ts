@@ -16,6 +16,7 @@ import {
   ShoppingBag,
   Store,
   Tags,
+  Truck,
   Users,
 } from 'lucide-react';
 
@@ -33,6 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'reports', to: '/reports', label: 'Reports', icon: BarChart3 },
   { key: 'orders', to: '/orders', label: 'Orders', icon: ShoppingBag },
   { key: 'invoices', to: '/invoices', label: 'Invoices', icon: FileText },
+  { key: 'shipping', to: '/shipping', label: 'Shipping stickers', icon: Truck },
   { key: 'customers', to: '/customers', label: 'Customers', icon: Contact },
   { key: 'products', to: '/products', label: 'Products', icon: Gem },
   { key: 'inventory', to: '/inventory', label: 'Inventory', icon: Boxes },
@@ -59,6 +61,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     { t: 'h', id: 'sell', title: 'Sell' },
     link('orders'),
     link('invoices'),
+    link('shipping'),
     link('customers'),
     { t: 'h', id: 'stock', title: 'Catalogue & stock' },
     link('products'),

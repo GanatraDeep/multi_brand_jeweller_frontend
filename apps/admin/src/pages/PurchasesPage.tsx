@@ -22,7 +22,8 @@ import { useSession } from '../lib/session';
 export function PurchasesPage() {
   const { scope, scopedCompany } = useSession();
   const [search, setSearch] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Reports link straight to one bill with ?open=<id>.
+  const [openId, setOpenId] = useState(() => new URLSearchParams(window.location.search).get('open'));
   const [creating, setCreating] = useState(false);
   const purchases = useQuery({
     queryKey: ['purchases', scope, search],

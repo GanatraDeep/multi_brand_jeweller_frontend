@@ -10,6 +10,7 @@ import { InvoicesPage } from './pages/InvoicesPage';
 import { InvoiceTemplatesPage } from './pages/InvoiceTemplatesPage';
 import { MailSettingsPage } from './pages/MailSettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { BackupPage } from './pages/BackupPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ImportProductsPage } from './pages/ImportProductsPage';
@@ -79,6 +80,7 @@ export function App() {
         <Route path="invoices/:id" element={<InvoicePage />} />
         <Route path="invoice-templates" element={<InvoiceTemplatesPage />} />
         <Route path="settings/email" element={<MailSettingsPage />} />
+        <Route path="settings/backup" element={<BackupPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="attendance" element={<AttendancePage />} />
       </Route>

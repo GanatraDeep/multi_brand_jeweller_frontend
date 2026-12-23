@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   FileCog,
   ClipboardList,
+  DatabaseBackup,
   Contact,
   FileText,
   Gem,
@@ -45,6 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'attendance', to: '/attendance', label: 'Attendance', icon: CalendarCheck },
   { key: 'mail', to: '/settings/email', label: 'Email', icon: Mail, superOnly: true },
   { key: 'invoiceTemplates', to: '/invoice-templates', label: 'Invoice templates', icon: FileCog, superOnly: true },
+  { key: 'backup', to: '/settings/backup', label: 'Backup & restore', icon: DatabaseBackup, superOnly: true },
 ];
 
 export const NAV_BY_KEY = new Map(NAV_ITEMS.map((n) => [n.key, n]));
@@ -71,6 +73,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     link('team'),
     link('invoiceTemplates'),
     link('mail'),
+    link('backup'),
     link('attendance'),
     link('approvals'),
   ],

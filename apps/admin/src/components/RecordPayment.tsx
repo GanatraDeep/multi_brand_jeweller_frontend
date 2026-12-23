@@ -12,16 +12,18 @@ export function RecordPayment({
   label,
   pending,
   error,
+  defaultMethod = 'UPI',
   onSubmit,
 }: {
   due: number;
   label: string;
   pending: boolean;
   error: unknown;
+  defaultMethod?: PaymentInput['method'];
   onSubmit: (p: PaymentInput) => void;
 }) {
   const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<PaymentInput['method']>('UPI');
+  const [method, setMethod] = useState(defaultMethod);
   const [reference, setReference] = useState('');
 
   const submit = (e: FormEvent) => {

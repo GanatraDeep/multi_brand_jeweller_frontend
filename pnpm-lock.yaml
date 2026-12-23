@@ -75,6 +75,9 @@ importers:
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(jiti@2.7.0)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))
 
   apps/desktop:
     devDependencies:

@@ -1,4 +1,4 @@
-import type { PaymentStatus, SaleStatus } from '@jeweller/api';
+import type { PaymentStatus, SaleSource, SaleStatus, SourceGroup } from '@jeweller/api';
 import type { Tone } from '../components/ui';
 
 export const PAYMENT_METHODS = ['CASH', 'UPI', 'BANK_TRANSFER', 'CARD', 'CREDIT', 'OTHER'] as const;
@@ -15,10 +15,26 @@ export const titleCase = (s: string) =>
 export const paymentTone = (s: PaymentStatus): Tone =>
   s === 'PAID' ? 'good' : s === 'PARTIAL' ? 'warn' : s === 'ON_HOLD' ? 'info' : 'bad';
 
-export const ORDER_STEPS: SaleStatus[] = ['CREATED', 'PROCESSING', 'VERIFIED', 'PACKED', 'SHIPPED', 'COMPLETED'];
+export const ORDER_STEPS: SaleStatus[] = [
+  'CREATED',
+  'PROCESSING',
+  'VERIFIED',
+  'PACKED',
+  'SHIPPED',
+  'DELIVERED',
+  'COMPLETED',
+];
 
 export const statusTone = (s: SaleStatus): Tone =>
-  s === 'COMPLETED' ? 'good' : s === 'CANCELLED' ? 'bad' : s === 'CREATED' ? 'gold' : s === 'SHIPPED' ? 'info' : 'warn';
+  s === 'COMPLETED' || s === 'DELIVERED'
+    ? 'good'
+    : s === 'CANCELLED'
+      ? 'bad'
+      : s === 'CREATED'
+        ? 'gold'
+        : s === 'SHIPPED'
+          ? 'info'
+          : 'warn';
 
 export const nextStep = (s: SaleStatus): SaleStatus | null => {
   const i = ORDER_STEPS.indexOf(s);
@@ -30,6 +46,7 @@ export const STEP_ACTION: Record<string, string> = {
   VERIFIED: 'Mark verified',
   PACKED: 'Mark packed',
   SHIPPED: 'Mark shipped',
+  DELIVERED: 'Mark delivered',
   COMPLETED: 'Mark completed',
 };
 
@@ -54,3 +71,14 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('');
+
+export const SOURCES: { value: SourceGroup; label: string }[] = [
+  { value: 'WEBSITE', label: 'Website' },
+  { value: 'DESKTOP_APP', label: 'App' },
+  { value: 'VIDEO_CALL', label: 'Video call' },
+  { value: 'PHONE', label: 'Phone' },
+  { value: 'OFFLINE', label: 'Offline' },
+];
+/** Orders staff entered before sources existed count as offline. */
+export const sourceGroup = (s: SaleSource): SourceGroup => (s === 'ERP' || s === 'MANUAL' ? 'OFFLINE' : s);
+export const sourceLabel = (s: SaleSource) => SOURCES.find((x) => x.value === sourceGroup(s))!.label;

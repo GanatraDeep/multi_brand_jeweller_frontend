@@ -278,6 +278,9 @@ export interface CartQuote {
   /** Extra charge for cash on delivery, when chosen. */
   codFee: number;
   total: number;
+  /** Partial COD: paid now, and collected on delivery. */
+  advance: number;
+  codBalance: number;
   coupon: { code: string; status: 'applied' | 'invalid' | 'not_eligible' | 'not_better'; message: string } | null;
   hints: string[];
 }
@@ -286,12 +289,21 @@ export interface CartQuote {
 
 export type PayMethod = 'RAZORPAY' | 'UPI' | 'BANK' | 'COD';
 
+export type CodAdvanceType = 'NONE' | 'PERCENT' | 'FIXED';
+
 export interface PublicCheckout {
   enabled: boolean;
   methods: PayMethod[];
   minOrder: number | null;
   shipping: { flatFee: number; freeAbove: number | null; note: string };
-  cod: { fee: number; maxOrder: number | null };
+  cod: {
+    fee: number;
+    maxOrder: number | null;
+    advanceType: CodAdvanceType;
+    advanceValue: number;
+    /** Ways to pay the advance; empty when none is asked. */
+    advanceMethods: PayMethod[];
+  };
 }
 
 /** The studio's Checkout & payments settings. Secrets are write-only. */
@@ -299,7 +311,14 @@ export interface CheckoutSettings {
   enabled: boolean;
   minOrder: number | null;
   shipping: { flatFee: number; freeAbove: number | null; note: string };
-  cod: { enabled: boolean; fee: number; maxOrder: number | null };
+  cod: {
+    enabled: boolean;
+    fee: number;
+    maxOrder: number | null;
+    /** Partial COD: the part paid online before dispatch. */
+    advanceType: CodAdvanceType;
+    advanceValue: number;
+  };
   upi: { enabled: boolean; vpa: string; payeeName: string };
   bank: { enabled: boolean; details: string };
   razorpay: { enabled: boolean; keyId: string; keySecretSet: boolean; webhookSecretSet: boolean };
@@ -323,6 +342,8 @@ export interface CheckoutInput {
   items: { sku: string; quantity: number }[];
   code?: string | null;
   paymentMethod: PayMethod;
+  /** Partial COD: how the advance is paid. */
+  advanceMethod?: PayMethod;
   contact: { name: string; email: string; phone: string };
   address: CheckoutAddress;
   note?: string;
@@ -332,7 +353,7 @@ export interface StoreOrder {
   number: string;
   token: string;
   placedAt: string;
-  status: 'CREATED' | 'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+  status: 'CREATED' | 'PROCESSING' | 'VERIFIED' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED';
   paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING' | 'ON_HOLD';
   paymentMethod: PayMethod | null;
   items: { sku: string; name: string; quantity: number; unitPrice: number; discount: number; lineTotal: number }[];
@@ -342,6 +363,11 @@ export interface StoreOrder {
   total: number;
   amountPaid: number;
   due: number;
+  /** To pay online now: all that is due, or what is left of the advance on a COD order. */
+  payNow: number;
+  advance: number;
+  courier: string | null;
+  trackingNumber: string | null;
   discountCodes: string[];
   shippingAddress: (CheckoutAddress & { name?: string; phone?: string }) | null;
   contact: { name: string; email: string | null; phone: string | null } | null;

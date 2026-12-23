@@ -34,6 +34,18 @@ export function Summary({ quote, loading }: { quote: CartQuote | null; loading?:
         <dt>Total</dt>
         <dd className="tabular-nums">{inr(quote.total)}</dd>
       </div>
+      {quote.advance > 0 && (
+        <div className="space-y-1.5 rounded-xl bg-stone-100 px-3 py-2.5">
+          <div className={`${row} font-semibold`}>
+            <dt>Pay now</dt>
+            <dd className="tabular-nums">{inr(quote.advance)}</dd>
+          </div>
+          <div className={row}>
+            <dt className="opacity-70">Pay on delivery</dt>
+            <dd className="tabular-nums">{inr(quote.codBalance)}</dd>
+          </div>
+        </div>
+      )}
       {quote.discountTotal > 0 && (
         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-medium text-emerald-800">
           You save {inr(quote.discountTotal)} on this order

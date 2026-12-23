@@ -12,7 +12,8 @@ const STATUS: Record<string, string> = {
   VERIFIED: 'Confirmed',
   PACKED: 'Packed',
   SHIPPED: 'Shipped',
-  COMPLETED: 'Delivered',
+  DELIVERED: 'Delivered',
+  COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
 };
 

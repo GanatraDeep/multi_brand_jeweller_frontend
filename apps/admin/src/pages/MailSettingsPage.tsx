@@ -77,6 +77,7 @@ const STAGES: { value: OrderEmailStage; label: string }[] = [
   { value: 'VERIFIED', label: 'Confirmed' },
   { value: 'PACKED', label: 'Packed' },
   { value: 'SHIPPED', label: 'Shipped' },
+  { value: 'DELIVERED', label: 'Delivered' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'CANCELLED', label: 'Cancelled' },
 ];

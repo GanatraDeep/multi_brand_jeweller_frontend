@@ -44,7 +44,7 @@ export function PayNow({ order, brand, color }: { order: StoreOrder; brand: stri
           }
         }}
       >
-        {busy ? 'Opening payment…' : `Pay ${inr(order.due)} now`}
+        {busy ? 'Opening payment…' : `Pay ${inr(order.payNow)} now`}
       </button>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>

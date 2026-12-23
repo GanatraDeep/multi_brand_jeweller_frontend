@@ -1,6 +1,12 @@
-import type { InvoiceDetail, InvoiceLayout, InvoiceTemplate, InvoiceTemplateSettings } from '@jeweller/api';
+import type {
+  InvoiceDetail,
+  InvoiceLayout,
+  InvoiceRule,
+  InvoiceTemplate,
+  InvoiceTemplateSettings,
+} from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { SingleImageField } from '../components/ImageUploader';
@@ -34,10 +40,10 @@ const PAPERS: { value: InvoiceTemplateSettings['paper']; label: string }[] = [
 ];
 
 const SHOW: { key: keyof InvoiceTemplateSettings; label: string }[] = [
-  { key: 'showSku', label: 'SKU under each item' },
+  { key: 'showSku', label: 'SKU column' },
   { key: 'showHsn', label: 'HSN code' },
   { key: 'showTaxColumns', label: 'Tax breakdown table' },
-  { key: 'showDiscount', label: 'Discount column' },
+  { key: 'showDiscount', label: 'Discount column, even with no discount' },
   { key: 'showAmountInWords', label: 'Amount in words' },
   { key: 'showCustomerContact', label: 'Customer phone and email' },
   { key: 'showPaymentSummary', label: 'Payments and balance due' },
@@ -49,8 +55,11 @@ const SHOW: { key: keyof InvoiceTemplateSettings; label: string }[] = [
 const SWATCHES = ['#8f6d31', '#1f2937', '#9f1239', '#065f46', '#1e40af', '#6d28d9'];
 
 /** A made-up invoice for previews, branded with the first storefront. */
-function sampleInvoice(brand: { name: string; logoUrl: string | null; color: string | null }): InvoiceDetail {
-  const items = [
+function sampleInvoice(
+  brand: { name: string; logoUrl: string | null; color: string | null },
+  count = 3,
+): InvoiceDetail {
+  const designs = [
     { id: '1', sku: 'FZ-NK-0142', productName: 'Kundan choker set', quantity: 1, unitPrice: '4890', discount: '0' },
     {
       id: '2',
@@ -68,7 +77,14 @@ function sampleInvoice(brand: { name: string; logoUrl: string | null; color: str
       unitPrice: '2150',
       discount: '0',
     },
-  ].map((i) => ({ ...i, lineTotal: String(i.quantity * Number(i.unitPrice) - Number(i.discount)) }));
+  ];
+  const items = Array.from({ length: count }, (_, n) => ({ ...designs[n % designs.length]!, id: String(n) })).map(
+    (i) => ({
+      ...i,
+      lineTotal: String(i.quantity * Number(i.unitPrice) - Number(i.discount)),
+    }),
+  );
+  const discount = items.reduce((s, i) => s + Number(i.discount), 0);
   const total = items.reduce((s, i) => s + Number(i.lineTotal), 0);
   const taxable = Math.round((total / 1.03) * 100) / 100;
   const half = Math.round(((total - taxable) / 2) * 100) / 100;
@@ -121,8 +137,11 @@ function sampleInvoice(brand: { name: string; logoUrl: string | null; color: str
       paymentStatus: 'PARTIAL',
       status: 'COMPLETED',
       saleDate: new Date().toISOString(),
-      subtotal: String(total + 90),
-      discountTotal: '90',
+      subtotal: String(total + discount),
+      discountTotal: String(discount),
+      shippingTotal: '0',
+      isCod: false,
+      orderDiscountAmount: '0',
       paymentMethod: 'UPI',
       storefront: { name: brand.name },
       items,
@@ -150,7 +169,7 @@ function ScaledPreview({
   const scale = Math.min(1, width / pagePx);
   return (
     <div className="relative mx-auto overflow-hidden" style={{ width: pagePx * scale, maxHeight }}>
-      <div className="origin-top-left bg-white shadow-card" style={{ width: pagePx, transform: `scale(${scale})` }}>
+      <div className="origin-top-left" style={{ width: pagePx, transform: `scale(${scale})` }}>
         <InvoiceDocument invoice={invoice} layout={layout} settings={settings} />
       </div>
     </div>
@@ -424,11 +443,16 @@ function TemplateEditor({
   onSaved: () => void;
 }) {
   const [d, setD] = useState<Draft>(initial);
+  const [long, setLong] = useState(false);
   useEffect(() => {
     // Newer browsers return a promise from scrollTo; an effect must not return it.
     window.scrollTo({ top: 0 });
   }, []);
   const s = d.settings;
+  const shown = useMemo(
+    () => (long && sample.brand ? sampleInvoice(sample.brand, s.itemsPerPage + 5) : sample),
+    [long, sample, s.itemsPerPage],
+  );
   const set = <K extends keyof InvoiceTemplateSettings>(k: K, v: InvoiceTemplateSettings[K]) =>
     setD((x) => ({ ...x, settings: { ...x.settings, [k]: v } }));
   const text = (k: 'title' | 'headerNote' | 'footerNote') => (e: { target: { value: string } }) =>
@@ -594,6 +618,31 @@ function TemplateEditor({
               />
             </Field>
           </Section>
+          {d.layout !== 'THERMAL' && (
+            <Section title="Pages">
+              <Field
+                label="SKUs per page"
+                hint="Longer orders run on to more pages. Text shrinks a little if it has to."
+              >
+                <input
+                  className="input"
+                  type="number"
+                  min={5}
+                  max={60}
+                  value={s.itemsPerPage || ''}
+                  onChange={(e) => set('itemsPerPage', Math.min(60, Math.round(Number(e.target.value))))}
+                  onBlur={() => set('itemsPerPage', Math.max(5, s.itemsPerPage || 20))}
+                />
+              </Field>
+            </Section>
+          )}
+          <RulesEditor
+            rules={s.rules}
+            on={s.rulesOn}
+            paged={d.layout !== 'THERMAL'}
+            onChange={(rules) => set('rules', rules)}
+            onPlace={(v) => set('rulesOn', v)}
+          />
           <Section title="Show on the invoice">
             <div className="space-y-3">
               {SHOW.map((o) => (
@@ -603,8 +652,20 @@ function TemplateEditor({
           </Section>
         </div>
         <div className="card overflow-x-auto bg-ink-50 p-4 sm:p-8">
-          <div className="mx-auto shadow-pop" style={{ maxWidth: PAPER_WIDTH[s.paper] }}>
-            <InvoiceDocument invoice={sample} layout={d.layout} settings={s} />
+          {d.layout !== 'THERMAL' && (
+            <div className="mb-4 flex justify-center">
+              <Segmented
+                value={long ? 'long' : 'short'}
+                onChange={(v) => setLong(v === 'long')}
+                options={[
+                  { value: 'short', label: 'Small order' },
+                  { value: 'long', label: 'Order over two pages' },
+                ]}
+              />
+            </div>
+          )}
+          <div className="mx-auto w-fit max-sm:mx-0">
+            <InvoiceDocument invoice={shown} layout={d.layout} settings={s} />
           </div>
           <p className="mt-3 text-center text-xs text-ink-400">
             Sample invoice. Real invoices use each order and brand.
@@ -612,5 +673,123 @@ function TemplateEditor({
         </div>
       </div>
     </div>
+  );
+}
+
+const RULE_IDEAS: Pick<InvoiceRule, 'title' | 'text'>[] = [
+  { title: 'No return', text: 'Goods once sold will not be taken back or exchanged.' },
+  { title: 'Damage claims', text: 'Report any damage within 24 hours of delivery, with an unboxing video.' },
+  { title: 'Colour and polish', text: 'Imitation jewellery. No guarantee on colour or polish.' },
+];
+
+/** Fixed rules printed on the invoice: titled sections the owner writes, hides and reorders. */
+function RulesEditor({
+  rules,
+  on,
+  paged,
+  onChange,
+  onPlace,
+}: {
+  rules: InvoiceRule[];
+  on: InvoiceTemplateSettings['rulesOn'];
+  paged: boolean;
+  onChange: (r: InvoiceRule[]) => void;
+  onPlace: (v: InvoiceTemplateSettings['rulesOn']) => void;
+}) {
+  const patch = (i: number, p: Partial<InvoiceRule>) => onChange(rules.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...rules];
+    [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+    onChange(next);
+  };
+  const ideas = RULE_IDEAS.filter((x) => !rules.some((r) => r.title === x.title));
+  const full = rules.length >= 10;
+  return (
+    <Section title="Rules">
+      {!rules.length && (
+        <p className="text-sm text-ink-500">Fixed rules such as “No return”, printed at the foot of the invoice.</p>
+      )}
+      {rules.map((r, i) => (
+        <div key={i} className="space-y-2 rounded-xl border border-ink-200 p-3">
+          <div className="flex items-center gap-1">
+            <input
+              className="input h-9 font-medium"
+              placeholder="Heading"
+              aria-label={`Rule ${i + 1} heading`}
+              maxLength={60}
+              value={r.title}
+              onChange={(e) => patch(i, { title: e.target.value })}
+            />
+            <button
+              type="button"
+              className="btn-ghost size-9 shrink-0 px-0"
+              aria-label="Move up"
+              disabled={i === 0}
+              onClick={() => move(i, -1)}
+            >
+              <ArrowUp className="size-4" />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost size-9 shrink-0 px-0"
+              aria-label="Move down"
+              disabled={i === rules.length - 1}
+              onClick={() => move(i, 1)}
+            >
+              <ArrowDown className="size-4" />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost size-9 shrink-0 px-0 hover:text-red-600"
+              aria-label="Delete rule"
+              onClick={() => onChange(rules.filter((_, j) => j !== i))}
+            >
+              <Trash2 className="size-4" />
+            </button>
+          </div>
+          <textarea
+            className="input"
+            rows={2}
+            maxLength={1000}
+            placeholder="What the rule says"
+            aria-label={`Rule ${i + 1} text`}
+            value={r.text}
+            onChange={(e) => patch(i, { text: e.target.value })}
+          />
+          <Toggle label="Print this rule" checked={r.show} onChange={(show) => patch(i, { show })} />
+        </div>
+      ))}
+      {!full && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn-secondary h-8 text-xs"
+            onClick={() => onChange([...rules, { title: '', text: '', show: true }])}
+          >
+            <Plus className="size-3.5" /> Add a rule
+          </button>
+          {ideas.map((x) => (
+            <button
+              key={x.title}
+              type="button"
+              className="btn-ghost h-8 text-xs"
+              onClick={() => onChange([...rules, { ...x, show: true }])}
+            >
+              + {x.title}
+            </button>
+          ))}
+        </div>
+      )}
+      {paged && rules.length > 0 && (
+        <Segmented
+          value={on}
+          onChange={onPlace}
+          options={[
+            { value: 'every', label: 'On every page' },
+            { value: 'last', label: 'Last page only' },
+          ]}
+        />
+      )}
+    </Section>
   );
 }

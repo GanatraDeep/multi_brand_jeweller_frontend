@@ -1,4 +1,5 @@
 import {
+  type AttendanceDay,
   type AttendanceEntry,
   type AttendanceRegister,
   type AttendanceStatus,
@@ -9,7 +10,7 @@ import {
 } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, ChevronLeft, ChevronRight, Pencil, Plus, UserPlus, Users } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
@@ -26,7 +27,10 @@ import {
   Spinner,
 } from '../components/ui';
 import { api } from '../lib/api';
+import { canManageStaff, formatHours, istToday, monthLabel, shiftMonth, weekday } from '../lib/people';
 import { useSession } from '../lib/session';
+import { PayTermsFields } from '../components/payroll/PayTermsFields';
+import { PunchCard } from '../components/payroll/PunchCard';
 
 const STATUS: Record<AttendanceStatus, { short: string; label: string; cell: string; dot: string }> = {
   PRESENT: { short: 'P', label: 'Present', cell: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
@@ -39,20 +43,9 @@ const STATUS: Record<AttendanceStatus, { short: string; label: string; cell: str
 };
 const ORDER = Object.keys(STATUS) as AttendanceStatus[];
 
-const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
-const shiftMonth = (m: string, by: number) => {
-  const [y, mo] = m.split('-').map(Number);
-  const d = new Date(Date.UTC(y, mo - 1 + by, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-};
-const monthLabel = (m: string) =>
-  new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
-
 export function AttendancePage() {
   const { me } = useSession();
-  const canManage =
-    me.isSuperAdmin || me.memberships.some((m) => m.isCompanyAdmin || m.permissions.includes('hr.manage'));
+  const canManage = canManageStaff(me);
   const [params, setParams] = useSearchParams();
   const month = params.get('month') ?? istToday().slice(0, 7);
   const tab = canManage && params.get('tab') === 'people' ? 'people' : 'register';
@@ -74,7 +67,7 @@ export function AttendancePage() {
         subtitle={
           canManage
             ? 'Mark each day for every employee. Pay is estimated from payable days and the salary on file.'
-            : 'Your days this month, as marked by the office.'
+            : 'Punch in and out, and see your days this month.'
         }
         actions={
           canManage ? (
@@ -93,6 +86,7 @@ export function AttendancePage() {
         <EmployeesTab />
       ) : (
         <>
+          <PunchCard />
           <div className="mb-4 flex items-center gap-2">
             <button
               type="button"
@@ -157,6 +151,14 @@ function Register({ month }: { month: string }) {
       for (const [companyId, entries] of byCompany) if (entries.length) await api.hr.mark(companyId, entries);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['attendance'] }),
+  });
+  const punch = useMutation({
+    mutationFn: (e: { employeeId: string; companyId: string }) => api.hr.punchFor(e.companyId, e.employeeId),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['attendance'] });
+      toast.success(r.punchedIn ? 'Punched in' : 'Punched out');
+      setPicking(null);
+    },
   });
   const data = register.data;
   const today = istToday();
@@ -223,7 +225,7 @@ function Register({ month }: { month: string }) {
           </p>
         )}
       </div>
-      <ErrorText error={mark.error} />
+      <ErrorText error={mark.error ?? punch.error} />
 
       <div className="card overflow-x-auto p-0 sm:p-0">
         <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
@@ -249,6 +251,8 @@ function Register({ month }: { month: string }) {
               <th className="border-b border-ink-100 px-3 py-2 text-right font-medium">A</th>
               <th className="border-b border-ink-100 px-3 py-2 text-right font-medium">Leave</th>
               <th className="border-b border-ink-100 px-3 py-2 text-right font-medium">Payable</th>
+              <th className="border-b border-ink-100 px-3 py-2 text-right font-medium">Hours</th>
+              <th className="border-b border-ink-100 px-3 py-2 text-right font-medium">Overtime</th>
               {showPay && <th className="border-b border-ink-100 px-4 py-2 text-right font-medium">Est. pay</th>}
             </tr>
           </thead>
@@ -298,6 +302,9 @@ function Register({ month }: { month: string }) {
                           date={d}
                           current={r}
                           onPick={(entry) => markOne(e.id, e.company.id, { date: d, ...entry })}
+                          onPunch={
+                            d === today ? () => punch.mutate({ employeeId: e.id, companyId: e.company.id }) : undefined
+                          }
                           onClose={() => setPicking(null)}
                         />
                       )}
@@ -312,6 +319,12 @@ function Register({ month }: { month: string }) {
                 <td className="border-b border-ink-100 px-3 text-right font-medium tabular-nums">
                   {e.summary.payableDays}
                 </td>
+                <td className="border-b border-ink-100 px-3 text-right whitespace-nowrap tabular-nums">
+                  {formatHours(e.summary.workedMinutes)}
+                </td>
+                <td className="border-b border-ink-100 px-3 text-right whitespace-nowrap tabular-nums">
+                  {formatHours(e.summary.overtimeMinutes)}
+                </td>
                 {showPay && (
                   <td className="border-b border-ink-100 px-4 text-right font-medium tabular-nums">
                     {formatInr(e.summary.estimatedPay ?? 0)}
@@ -324,8 +337,8 @@ function Register({ month }: { month: string }) {
       </div>
       <Legend />
       <p className="text-xs text-ink-500">
-        Payable days count present, paid leave, holidays and week offs in full and half days as half. Estimated pay is
-        salary ÷ days in month × payable days, plus allowances, less deductions.
+        Estimated pay follows the payroll rules: days and hours worked, overtime, allowances, PF and tax. Advances are
+        taken off under Payroll.
       </p>
     </div>
   );
@@ -336,37 +349,63 @@ function DayPicker({
   date,
   current,
   onPick,
+  onPunch,
   onClose,
 }: {
   name: string;
   date: string;
-  current?: { status: AttendanceStatus; inTime: string | null; outTime: string | null; note: string | null };
+  current?: AttendanceDay;
+  /** Today only: punch this person in or out at the current time. */
+  onPunch?: () => void;
   onPick: (entry: {
     status: AttendanceStatus | null;
     inTime?: string | null;
     outTime?: string | null;
     note?: string | null;
+    overtimeMinutes?: number | null;
   }) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Placed against the window: inside the scrolling table it would be cut off.
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = ref.current!.getBoundingClientRect();
+    const cell = ref.current!.parentElement!.getBoundingClientRect();
+    const fit = (at: number, size: number, room: number) => Math.max(8, Math.min(at, room - size - 8));
+    setPlace({
+      top: fit(cell.bottom + 4, box.height, window.innerHeight),
+      left: fit(cell.left + cell.width / 2 - box.width / 2, box.width, window.innerWidth),
+    });
+  }, []);
   const [inTime, setIn] = useState(current?.inTime ?? '');
   const [outTime, setOut] = useState(current?.outTime ?? '');
+  const [overtime, setOvertime] = useState(
+    current?.overtimeMinutes == null ? '' : String(Math.round((current.overtimeMinutes / 60) * 100) / 100),
+  );
   useEffect(() => {
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc);
+    window.addEventListener('scroll', onClose, true);
     return () => {
+      window.removeEventListener('scroll', onClose, true);
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', esc);
     };
   }, [onClose]);
-  const times = { inTime: inTime || null, outTime: outTime || null, note: current?.note ?? null };
+  const times = {
+    inTime: inTime || null,
+    outTime: outTime || null,
+    note: current?.note ?? null,
+    overtimeMinutes: overtime === '' ? null : Math.round(Number(overtime) * 60),
+  };
   return (
     <div
       ref={ref}
-      className="absolute top-full left-1/2 z-30 mt-1 w-60 -translate-x-1/2 rounded-2xl border border-ink-200 bg-white p-3 text-left shadow-pop"
+      style={place ?? { visibility: 'hidden' }}
+      className="fixed z-40 w-60 rounded-2xl border border-ink-200 bg-white p-3 text-left shadow-pop"
     >
       <p className="text-xs font-medium text-ink-900">{name}</p>
       <p className="mb-2 text-[11px] text-ink-500">
@@ -412,7 +451,25 @@ function DayPicker({
             onChange={(e) => setOut(e.target.value)}
           />
         </label>
+        <label className="col-span-2 text-[11px] text-ink-500">
+          Overtime hours
+          <input
+            className="input mt-0.5 h-8 px-2 text-xs"
+            type="number"
+            min="0"
+            max="24"
+            step="0.25"
+            placeholder="From the times"
+            value={overtime}
+            onChange={(e) => setOvertime(e.target.value)}
+          />
+        </label>
       </div>
+      {onPunch && (
+        <button type="button" className="btn-secondary mt-2 h-8 w-full text-xs" onClick={onPunch}>
+          Punch in or out now
+        </button>
+      )}
       <div className="mt-2 flex justify-between">
         {current ? (
           <button
@@ -431,7 +488,7 @@ function DayPicker({
             className="text-xs font-medium text-ink-900 hover:underline"
             onClick={() => onPick({ status: current.status, ...times })}
           >
-            Save times
+            Save changes
           </button>
         )}
       </div>
@@ -479,7 +536,12 @@ function MyMonth({ data }: { data: AttendanceRegister }) {
               >
                 <p className="text-xs font-semibold">{Number(d.slice(8))}</p>
                 <p className="mt-1 truncate text-[10px]">{r ? STATUS[r.status].label : '—'}</p>
-                {r?.inTime && <p className="text-[10px] opacity-80">{r.inTime}</p>}
+                {r?.inTime && (
+                  <p className="text-[10px] opacity-80">
+                    {r.inTime}
+                    {r.outTime && `–${r.outTime}`}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -500,11 +562,26 @@ function MyMonth({ data }: { data: AttendanceRegister }) {
             <dt>Payable days</dt>
             <dd>{e.summary.payableDays}</dd>
           </div>
+          <div className="flex justify-between">
+            <dt>Hours worked</dt>
+            <dd className="tabular-nums">{formatHours(e.summary.workedMinutes)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>Overtime</dt>
+            <dd className="tabular-nums">{formatHours(e.summary.overtimeMinutes)}</dd>
+          </div>
         </dl>
       </Card>
     </div>
   );
 }
+
+const payRate = (e: Employee) =>
+  e.payProfile.basis === 'HOURLY'
+    ? `${formatInr(e.payProfile.hourlyRate)} / hour`
+    : e.payProfile.basis === 'DAILY'
+      ? `${formatInr(e.payProfile.dailyRate)} / day`
+      : `${formatInr(e.monthlySalary)} / month`;
 
 const blank = (companyId: string): EmployeeInput => ({
   companyId,
@@ -550,7 +627,7 @@ function EmployeesTab() {
                   <th>Company</th>
                   <th className="hidden md:table-cell">Department</th>
                   <th className="hidden md:table-cell">Reports to</th>
-                  <th className="text-right">Monthly salary</th>
+                  <th className="text-right">Pay</th>
                   <th>Login</th>
                   <th />
                 </tr>
@@ -568,7 +645,7 @@ function EmployeesTab() {
                     <td className="text-ink-600">{e.company.name}</td>
                     <td className="hidden text-ink-600 md:table-cell">{e.department ?? '—'}</td>
                     <td className="hidden text-ink-600 md:table-cell">{e.manager?.name ?? '—'}</td>
-                    <td className="text-right tabular-nums">{formatInr(e.monthlySalary)}</td>
+                    <td className="text-right whitespace-nowrap tabular-nums">{payRate(e)}</td>
                     <td>
                       {e.user ? <Badge tone="good">{e.user.email}</Badge> : <span className="text-ink-400">—</span>}
                     </td>
@@ -625,6 +702,7 @@ function EmployeeDrawer({
         allowances: toNumber(employee.allowances),
         deductions: toNumber(employee.deductions),
         bankDetails: employee.bankDetails,
+        payProfile: employee.payProfile,
         status: employee.status,
       });
   }, [employee, companies]);
@@ -632,10 +710,6 @@ function EmployeeDrawer({
   const text = (k: keyof EmployeeInput) => ({
     value: (form[k] as string | null | undefined) ?? '',
     onChange: (e: { target: { value: string } }) => set(k, (e.target.value || null) as never),
-  });
-  const num = (k: 'monthlySalary' | 'allowances' | 'deductions') => ({
-    value: String(form[k] ?? 0),
-    onChange: (e: { target: { value: string } }) => set(k, Number(e.target.value || 0)),
   });
   const departments = useMemo(
     () => [...new Set(employees.map((e) => e.department).filter(Boolean))] as string[],
@@ -650,6 +724,7 @@ function EmployeeDrawer({
     onSuccess: (e) => {
       void qc.invalidateQueries({ queryKey: ['employees'] });
       void qc.invalidateQueries({ queryKey: ['attendance'] });
+      void qc.invalidateQueries({ queryKey: ['payroll'] });
       toast.success(`${e.name} saved as ${e.code}`);
       onClose();
     },
@@ -728,15 +803,6 @@ function EmployeeDrawer({
         <Field label="Email">
           <input className="input" type="email" {...text('email')} />
         </Field>
-        <Field label="Monthly salary (₹)">
-          <input className="input" type="number" min="0" step="0.01" {...num('monthlySalary')} />
-        </Field>
-        <Field label="Allowances (₹ / month)">
-          <input className="input" type="number" min="0" step="0.01" {...num('allowances')} />
-        </Field>
-        <Field label="Deductions (₹ / month)" hint="Advances, loan instalments">
-          <input className="input" type="number" min="0" step="0.01" {...num('deductions')} />
-        </Field>
         <Field label="Status">
           <select
             className="input"
@@ -750,7 +816,11 @@ function EmployeeDrawer({
         <Field label="Bank details" className="sm:col-span-2">
           <input className="input" placeholder="Account number, IFSC or UPI id" {...text('bankDetails')} />
         </Field>
-        <Field label="Login" className="sm:col-span-2" hint="Linking a team member lets them see their own attendance">
+        <Field
+          label="Login"
+          className="sm:col-span-2"
+          hint="Linking a team member lets them punch in, and see their own attendance and salary slips"
+        >
           <select className="input" value={form.userId ?? ''} onChange={(e) => set('userId', e.target.value || null)}>
             <option value="">No login</option>
             {(users.data ?? []).map((u) => (
@@ -760,6 +830,7 @@ function EmployeeDrawer({
             ))}
           </select>
         </Field>
+        <PayTermsFields form={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
         <div className="sm:col-span-2">
           <ErrorText error={save.error} />
         </div>

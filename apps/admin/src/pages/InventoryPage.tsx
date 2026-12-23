@@ -242,7 +242,7 @@ export function InventoryPage() {
             <button
               type="button"
               className="btn-gold"
-              onClick={() => navigate('/labels', { state: { items: [...picked].map((sku) => ({ sku, copies: 1 })) } })}
+              onClick={() => navigate('/labels', { state: { items: [...picked].map((sku) => ({ sku, pieces: 1 })) } })}
             >
               <Printer className="size-4" /> Print labels
             </button>

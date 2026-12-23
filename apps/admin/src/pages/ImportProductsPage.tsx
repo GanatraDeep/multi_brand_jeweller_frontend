@@ -7,7 +7,9 @@ import { toast } from 'sonner';
 import { ImportProgress, useImportJob } from '../components/ImportJob';
 import { RowIssues, SheetDrop, TemplateButton } from '../components/SheetImport';
 import { Badge, Card, cx, ErrorText, PageHeader, Segmented, Spinner } from '../components/ui';
+import { PurchaseOnlyNotice } from '../components/PurchaseOnlyNotice';
 import { api } from '../lib/api';
+import { useCatalogueSettings } from '../lib/catalogue';
 
 type Filter = 'all' | 'errors' | 'ready';
 
@@ -27,6 +29,7 @@ export function ImportProductsPage() {
       setFilter(p.valid < p.total ? 'errors' : 'all');
     },
   });
+  const { directProductAdd } = useCatalogueSettings();
   const run = useMutation({
     mutationFn: () => api.imports.importProducts(file!, file!.name, downloadImages, skipExisting),
     onSuccess: start,
@@ -55,6 +58,7 @@ export function ImportProductsPage() {
     clear();
   };
 
+  if (!directProductAdd) return <PurchaseOnlyNotice />;
   return (
     <>
       <PageHeader
@@ -76,8 +80,8 @@ export function ImportProductsPage() {
           </div>
           <div className="mt-6 border-t border-ink-100 pt-5">
             <Step n={2} title="Fill it and upload">
-              One row per design. Variant values such as "6, 7, 8" become separate SKUs. Leave a storefront's price
-              empty to keep the product off it.
+              One row per design. Variant values such as "6, 7, 8" become separate SKUs. A storefront price left empty
+              is calculated when you have a price rule for it; otherwise the product stays off it.
             </Step>
           </div>
           <div className="mt-4">

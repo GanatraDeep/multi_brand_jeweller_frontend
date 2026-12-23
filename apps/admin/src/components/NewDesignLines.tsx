@@ -1,16 +1,17 @@
-import { type Category, formatInr, type NewProductLine, type Storefront } from '@jeweller/api';
+import { type Category, formatInr, type NewProductLine, type Pricing, type Storefront } from '@jeweller/api';
 import { Gem, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { type PriceDraft, pricesToSend, resolvePrices } from '../lib/catalogue';
+import { BrandPrices } from './BrandPrices';
 import { cx, Field, Toggle } from './ui';
 
 /** A design bought for the first time, drafted on the purchase form. */
-export interface DesignDraft {
+export interface DesignDraft extends PriceDraft {
   key: number;
   name: string;
   categoryId: string;
-  cost: string;
-  /** Selling price put on every brand; leave empty to price later. */
-  price: string;
+  /** Grams per piece. */
+  weight: string;
   /** null = the category's setting. */
   stockByVariant: boolean | null;
   selected: Record<string, string[]>;
@@ -25,8 +26,9 @@ export const emptyDesign = (categoryId = ''): DesignDraft => ({
   key: ++seq,
   name: '',
   categoryId,
-  cost: '',
+  weight: '',
   price: '',
+  brandPrices: {},
   stockByVariant: null,
   selected: {},
   qty: {},
@@ -54,29 +56,39 @@ const pieces = (d: DesignDraft, categories: Category[]) => {
   return rows.length ? rows.reduce((s, v) => s + Number(d.qty[JSON.stringify(v)] || 0), 0) : Number(d.qty[''] || 0);
 };
 
-export const designsTotal = (designs: DesignDraft[], categories: Category[]) =>
-  designs.reduce((s, d) => s + pieces(d, categories) * Number(d.cost || 0), 0);
+/** Prices of a draft; brands without a rule get the base price. */
+const pricesOf = (d: DesignDraft, pricing: Pricing, storefronts: Storefront[]) =>
+  resolvePrices(d, pricing, d.categoryId, storefronts, true);
+
+export const designsTotal = (
+  designs: DesignDraft[],
+  categories: Category[],
+  pricing: Pricing,
+  storefronts: Storefront[],
+) => designs.reduce((s, d) => s + pieces(d, categories) * Number(pricesOf(d, pricing, storefronts).cost || 0), 0);
 
 /** Turns the drafts into purchase lines; the product is created when the purchase is saved. */
 export function toNewProductLines(
   designs: DesignDraft[],
   categories: Category[],
   storefronts: Storefront[],
+  pricing: Pricing,
 ): NewProductLine[] {
   return designs.map((d) => {
     const variants = variantsOf(d);
     const rows = stockRows(d, categories);
+    const prices = pricesOf(d, pricing, storefronts);
     return {
       newProduct: {
         name: d.name.trim(),
         categoryId: d.categoryId,
         variants,
         stockByVariant: byVariantOf(d, categories),
-        listings: d.price
-          ? storefronts.map((s) => ({ storefrontId: s.id, price: Number(d.price), discountPercent: 0 }))
-          : [],
+        weightGrams: d.weight ? Number(d.weight) : undefined,
+        listings: pricesToSend(d, prices).map((p) => ({ ...p, discountPercent: 0 })),
       },
-      unitCost: Number(d.cost || 0),
+      unitCost: Number(prices.cost || 0),
+      salePrice: d.price ? Number(d.price) : undefined,
       quantities: rows.length ? rows.map((v) => Number(d.qty[JSON.stringify(v)] || 0)) : [Number(d.qty[''] || 0)],
     };
   });
@@ -86,10 +98,14 @@ export function NewDesignLines({
   designs,
   onChange,
   categories,
+  pricing,
+  storefronts,
 }: {
   designs: DesignDraft[];
   onChange: (d: DesignDraft[]) => void;
   categories: Category[];
+  pricing: Pricing;
+  storefronts: Storefront[];
 }) {
   const update = (key: number, patch: Partial<DesignDraft>) =>
     onChange(designs.map((d) => (d.key === key ? { ...d, ...patch } : d)));
@@ -100,6 +116,8 @@ export function NewDesignLines({
           key={d.key}
           design={d}
           categories={categories}
+          pricing={pricing}
+          storefronts={storefronts}
           onChange={(patch) => update(d.key, patch)}
           onRemove={() => onChange(designs.filter((x) => x.key !== d.key))}
         />
@@ -118,11 +136,15 @@ export function NewDesignLines({
 function DesignCard({
   design: d,
   categories,
+  pricing,
+  storefronts,
   onChange,
   onRemove,
 }: {
   design: DesignDraft;
   categories: Category[];
+  pricing: Pricing;
+  storefronts: Storefront[];
   onChange: (patch: Partial<DesignDraft>) => void;
   onRemove: () => void;
 }) {
@@ -132,6 +154,7 @@ function DesignCard({
   const rows = stockRows(d, categories);
   const total = pieces(d, categories);
   const variants = variantsOf(d);
+  const prices = pricesOf(d, pricing, storefronts);
   const toggle = (attr: string, value: string) => {
     const cur = d.selected[attr] ?? [];
     onChange({
@@ -148,7 +171,7 @@ function DesignCard({
         </span>
         <p className="flex-1 text-sm font-medium">New design</p>
         <span className="text-xs text-ink-500">
-          {total} pcs · {formatInr(total * Number(d.cost || 0))}
+          {total} pcs · {formatInr(total * Number(prices.cost || 0))}
         </span>
         <button
           type="button"
@@ -186,17 +209,53 @@ function DesignCard({
             ))}
           </select>
         </Field>
-        <Field label="Cost / pc (₹)">
+        <Field label="Weight (g)">
           <input
             className="input"
             type="number"
-            min="0"
-            step="0.01"
-            required
-            value={d.cost}
-            onChange={(e) => onChange({ cost: e.target.value })}
+            min="0.001"
+            step="0.001"
+            placeholder="Per piece"
+            value={d.weight}
+            onChange={(e) => onChange({ weight: e.target.value })}
           />
         </Field>
+      </div>
+
+      <div className="mt-3 grid gap-3 rounded-xl bg-ivory p-3 sm:grid-cols-[11rem_1fr]">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-1">
+          <Field label={`${prices.base?.name ?? 'Base'} sale price (₹)`}>
+            <input
+              className="input"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Price later"
+              value={d.price}
+              onChange={(e) => onChange({ price: e.target.value })}
+            />
+          </Field>
+          <Field label="Purchase price (₹)" hint={prices.costAuto ? 'From your price rule' : undefined}>
+            <input
+              className="input"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={prices.cost}
+              onChange={(e) => onChange({ cost: e.target.value })}
+              onBlur={() => d.cost === '' && onChange({ cost: undefined })}
+            />
+          </Field>
+        </div>
+        <div>
+          <p className="label">Other brands' sale prices (₹)</p>
+          <BrandPrices
+            resolved={prices}
+            brandPrices={d.brandPrices}
+            onChange={(brandPrices) => onChange({ brandPrices })}
+          />
+        </div>
       </div>
 
       {category && category.attributes.length > 0 && !d.fixed && (
@@ -251,7 +310,7 @@ function DesignCard({
         </div>
       )}
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_12rem]">
+      <div className="mt-3">
         {rows.length ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {rows.map((v) => {
@@ -283,16 +342,6 @@ function DesignCard({
             />
           </Field>
         )}
-        <Field label="Selling price, all brands (₹)" hint="Optional; set brand prices later">
-          <input
-            className="input"
-            type="number"
-            min="0"
-            step="0.01"
-            value={d.price}
-            onChange={(e) => onChange({ price: e.target.value })}
-          />
-        </Field>
       </div>
       <p className="mt-2 text-xs text-ink-500">
         Saved as a new product

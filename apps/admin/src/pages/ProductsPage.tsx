@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { BarButton, type ColumnDef, Pager, SelectionBar, ViewMenu } from '../components/ListControls';
 import { Badge, BrandDot, Card, cx, EmptyState, PageHeader, Skeleton, Thumb } from '../components/ui';
 import { api } from '../lib/api';
+import { useCatalogueSettings } from '../lib/catalogue';
 import { formatDate, titleCase } from '../lib/format';
 import { useSession } from '../lib/session';
 import { useListView, useUrlPage } from '../lib/views';
@@ -110,6 +111,7 @@ export function ProductsPage() {
       return next;
     });
 
+  const { directProductAdd } = useCatalogueSettings();
   const bulk = useMutation({
     mutationFn: (action: ProductBulkAction) => api.products.bulk(action, [...selected]),
     onSuccess: (r, action) => {
@@ -136,15 +138,23 @@ export function ProductsPage() {
             <Link to="/labels" className="btn-secondary">
               <ScanBarcode className="size-4" /> Labels
             </Link>
-            <Link to="/products/import" className="btn-secondary">
-              <FileSpreadsheet className="size-4" /> Import Excel
-            </Link>
+            {directProductAdd && (
+              <Link to="/products/import" className="btn-secondary">
+                <FileSpreadsheet className="size-4" /> Import Excel
+              </Link>
+            )}
             <Link to="/products/update" className="btn-secondary">
               <FilePen className="size-4" /> Bulk update
             </Link>
-            <Link to="/products/new" className="btn-gold">
-              <Plus className="size-4" /> New product
-            </Link>
+            {directProductAdd ? (
+              <Link to="/products/new" className="btn-gold">
+                <Plus className="size-4" /> New product
+              </Link>
+            ) : (
+              <Link to="/purchases" state={{ create: true }} className="btn-gold">
+                <Plus className="size-4" /> Add through a purchase
+              </Link>
+            )}
           </div>
         }
       />
@@ -204,7 +214,11 @@ export function ProductsPage() {
             title={search || categoryId || status ? 'Nothing matches these filters' : 'No products yet'}
             action={
               !(search || categoryId || status) && (
-                <Link to="/products/new" className="btn-primary">
+                <Link
+                  to={directProductAdd ? '/products/new' : '/purchases'}
+                  state={directProductAdd ? undefined : { create: true }}
+                  className="btn-primary"
+                >
                   Add your first product
                 </Link>
               )

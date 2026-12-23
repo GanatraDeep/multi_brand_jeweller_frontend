@@ -23,6 +23,7 @@ export function ProductDetailPage() {
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<ProductStatus>('ACTIVE');
   const [costPrice, setCostPrice] = useState('');
+  const [weight, setWeight] = useState('');
   const [image, setImage] = useState(0);
   useEffect(() => {
     if (!p) return;
@@ -30,10 +31,18 @@ export function ProductDetailPage() {
     setDescription(p.description ?? '');
     setStatus(p.status);
     setCostPrice(String(toNumber(p.costPrice)));
+    setWeight(p.weightGrams ? String(toNumber(p.weightGrams)) : '');
   }, [p]);
 
   const save = useMutation({
-    mutationFn: () => api.products.update(id!, { name, description, status, costPrice: Number(costPrice || 0) }),
+    mutationFn: () =>
+      api.products.update(id!, {
+        name,
+        description,
+        status,
+        costPrice: Number(costPrice || 0),
+        weightGrams: weight ? Number(weight) : null,
+      }),
     onSuccess: (updated) => {
       qc.setQueryData(['product', id], updated);
       void qc.invalidateQueries({ queryKey: ['products'] });
@@ -99,7 +108,7 @@ export function ProductDetailPage() {
             type="button"
             className="btn-secondary"
             onClick={() =>
-              navigate('/labels', { state: { items: p.variants.map((v) => ({ sku: v.sku, copies: 1 })) } })
+              navigate('/labels', { state: { items: p.variants.map((v) => ({ sku: v.sku, pieces: 1 })) } })
             }
           >
             <Printer className="size-4" /> Print labels
@@ -219,6 +228,16 @@ export function ProductDetailPage() {
                   step="0.01"
                   value={costPrice}
                   onChange={(e) => setCostPrice(e.target.value)}
+                />
+              </Field>
+              <Field label="Weight per piece (g)">
+                <input
+                  className="input"
+                  type="number"
+                  min="0.001"
+                  step="0.001"
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
                 />
               </Field>
               <Field label="Description" className="sm:col-span-2">

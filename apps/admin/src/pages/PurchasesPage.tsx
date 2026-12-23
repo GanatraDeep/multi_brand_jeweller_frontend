@@ -1,8 +1,8 @@
-import { formatInr, type PaymentInput, type PaymentMethod, type PurchaseLinesPreview } from '@jeweller/api';
+import { formatInr, type PaymentInput, type PaymentMethod, type PurchaseLinesPreview, toNumber } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSpreadsheet, PackagePlus, Plus, Printer, Search, Truck, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
@@ -13,9 +13,12 @@ import {
   NewDesignLines,
   toNewProductLines,
 } from '../components/NewDesignLines';
+import { PurchaseLineExtra, resolveLine, toPurchaseLine } from '../components/PurchaseLineExtra';
+import { emptyVendor, toVendorDraft, toVendorInput, type VendorDraft, VendorFields } from '../components/VendorFields';
 import { RowIssues, SheetDrop, TemplateButton } from '../components/SheetImport';
 import { Badge, Card, Drawer, EmptyState, ErrorText, Field, PageHeader, Skeleton, Spinner } from '../components/ui';
 import { api } from '../lib/api';
+import { useCanPrice, useCatalogueSettings } from '../lib/catalogue';
 import { formatDate, PAYMENT_METHODS, paymentTone, titleCase } from '../lib/format';
 import { useSession } from '../lib/session';
 
@@ -23,7 +26,8 @@ export function PurchasesPage() {
   const { scope, scopedCompany } = useSession();
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  // "Add through a purchase" on the Products page opens the form straight away.
+  const [creating, setCreating] = useState(!!(useLocation().state as { create?: boolean } | null)?.create);
   const purchases = useQuery({
     queryKey: ['purchases', scope, search],
     queryFn: () => api.purchases.list({ search: search || undefined, pageSize: 100 }),
@@ -36,7 +40,7 @@ export function PurchasesPage() {
     <>
       <PageHeader
         title="Purchases"
-        subtitle="Stock coming in from suppliers. Purchases are central by default and fill the shared stock every brand sells from."
+        subtitle="Stock coming in from vendors. Purchases are central by default and fill the shared stock every brand sells from."
         actions={
           <button type="button" className="btn-gold" onClick={() => setCreating(true)}>
             <Plus className="size-4" /> New purchase
@@ -52,7 +56,7 @@ export function PurchasesPage() {
           </p>
         </Card>
         <Card>
-          <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">Due to suppliers</p>
+          <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">Due to vendors</p>
           <p className="mt-2 font-display text-2xl tabular-nums text-amber-600 sm:text-3xl">{formatInr(totalDue)}</p>
           <p className="mt-1 text-xs text-ink-400">Unpaid balance on listed bills</p>
         </Card>
@@ -64,7 +68,7 @@ export function PurchasesPage() {
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
             <input
               className="input pl-9"
-              placeholder="Bill no. or supplier"
+              placeholder="Bill no., vendor, GST or mobile"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -86,7 +90,7 @@ export function PurchasesPage() {
               </button>
             }
           >
-            Record what you buy from suppliers and stock updates automatically.
+            Record what you buy from vendors and stock updates automatically.
           </EmptyState>
         ) : (
           <>
@@ -99,7 +103,7 @@ export function PurchasesPage() {
                     onClick={() => setOpenId(p.id)}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{p.supplier?.name ?? 'No supplier'}</p>
+                      <p className="truncate text-sm font-medium">{p.supplier?.name ?? 'No vendor'}</p>
                       <p className="truncate text-xs text-ink-500">
                         {p.number} · {p.company?.name ?? 'Central'} · {formatDate(p.purchaseDate)}
                       </p>
@@ -119,7 +123,7 @@ export function PurchasesPage() {
                 <thead>
                   <tr>
                     <th>Bill</th>
-                    <th>Supplier</th>
+                    <th>Vendor</th>
                     <th>Billed to</th>
                     <th>Date</th>
                     <th className="text-right">Items</th>
@@ -193,7 +197,7 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
               className="btn-gold"
               onClick={() =>
                 navigate('/labels', {
-                  state: { items: p.items.map((i) => ({ sku: i.variant.sku, copies: i.quantity })) },
+                  state: { items: p.items.map((i) => ({ sku: i.variant.sku, pieces: i.quantity })) },
                 })
               }
             >
@@ -209,8 +213,15 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
         <div className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-ivory p-4">
-              <p className="text-xs text-ink-500">Supplier</p>
+              <p className="text-xs text-ink-500">Vendor</p>
               <p className="mt-1 font-medium">{p.supplier?.name ?? '—'}</p>
+              {p.supplier && (
+                <div className="mt-1 space-y-0.5 text-xs text-ink-500">
+                  {p.supplier.gstin && <p className="font-mono">GST {p.supplier.gstin}</p>}
+                  {p.supplier.phone && <p>{p.supplier.phone}</p>}
+                  {p.supplier.address && <p>{p.supplier.address}</p>}
+                </div>
+              )}
             </div>
             <div className="rounded-xl bg-ivory p-4">
               <p className="text-xs text-ink-500">Paid</p>
@@ -229,7 +240,7 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
           {due > 0 && (
             <RecordPayment
               due={due}
-              label="Record a payment to the supplier"
+              label="Record a payment to the vendor"
               pending={pay.isPending}
               error={pay.error}
               onSubmit={(body) => pay.mutate(body)}
@@ -242,6 +253,8 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
                 <tr>
                   <th>Item</th>
                   <th className="text-right">Qty</th>
+                  <th className="text-right">Weight</th>
+                  <th className="text-right">Sale price</th>
                   <th className="text-right">Cost</th>
                   <th className="text-right">Total</th>
                 </tr>
@@ -254,6 +267,12 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
                       <p className="font-mono text-xs text-ink-400">{i.variant.sku}</p>
                     </td>
                     <td className="text-right tabular-nums">{i.quantity}</td>
+                    <td className="text-right tabular-nums text-ink-500">
+                      {i.weightGrams ? `${toNumber(i.weightGrams)} g` : '—'}
+                    </td>
+                    <td className="text-right tabular-nums text-ink-500">
+                      {i.salePrice ? formatInr(i.salePrice) : '—'}
+                    </td>
                     <td className="text-right tabular-nums">{formatInr(i.unitCost)}</td>
                     <td className="text-right font-medium tabular-nums">{formatInr(i.lineTotal)}</td>
                   </tr>
@@ -261,7 +280,7 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={3} className="text-right font-medium">
+                  <td colSpan={5} className="text-right font-medium">
                     Total
                   </td>
                   <td className="text-right font-display text-lg tabular-nums">{formatInr(p.total)}</td>
@@ -295,7 +314,10 @@ function NewPurchaseDrawer({
     enabled: open,
   });
   const [companyId, setCompanyId] = useState('');
-  const [supplierName, setSupplierName] = useState('');
+  const [vendor, setVendor] = useState<VendorDraft>(emptyVendor);
+  const vendors = useQuery({ queryKey: ['vendors'], queryFn: api.purchases.vendors, enabled: open });
+  const { pricing } = useCatalogueSettings();
+  const canPrice = useCanPrice();
   const [purchaseDate, setPurchaseDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [amountPaid, setAmountPaid] = useState('');
@@ -308,13 +330,13 @@ function NewPurchaseDrawer({
     mutationFn: () =>
       api.purchases.create({
         companyId: companyId || undefined,
-        supplierName: supplierName || undefined,
+        supplier: toVendorInput(vendor),
         purchaseDate: new Date(purchaseDate).toISOString(),
         items: [
           ...lines
             .filter((l) => l.sku.trim())
-            .map((l) => ({ sku: l.sku, quantity: Number(l.quantity), unitCost: Number(l.price) })),
-          ...toNewProductLines(designs, categories.data ?? [], storefronts),
+            .map((l) => toPurchaseLine(l, index.get(l.sku), pricing, storefronts, canPrice)),
+          ...toNewProductLines(designs, categories.data ?? [], storefronts, pricing),
         ],
         amountPaid: Number(amountPaid || 0),
         paymentMethod,
@@ -326,9 +348,10 @@ function NewPurchaseDrawer({
           ? `Purchase ${p.number} saved; ${designs.length} new product${designs.length === 1 ? '' : 's'} added to the catalogue`
           : `Purchase ${p.number} saved; stock updated`,
       );
-      for (const key of ['purchases', 'stock', 'products', 'dashboard', 'categories'])
+      if (p.pricesSentForApproval) toast.info('The new sale prices were sent to the owner for approval');
+      for (const key of ['purchases', 'stock', 'products', 'dashboard', 'categories', 'product', 'vendors'])
         void qc.invalidateQueries({ queryKey: [key] });
-      setSupplierName('');
+      setVendor(emptyVendor);
       setLines([emptyLine()]);
       setDesigns([]);
       setAmountPaid('');
@@ -362,7 +385,7 @@ function NewPurchaseDrawer({
       }
     >
       <form id="new-purchase" onSubmit={submit} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Billed to"
             hint={companyId ? "Recorded in this company's books" : 'Shared stock for every brand'}
@@ -376,14 +399,6 @@ function NewPurchaseDrawer({
               ))}
             </select>
           </Field>
-          <Field label="Supplier">
-            <input
-              className="input"
-              placeholder="e.g. Rajkot Kundan Works"
-              value={supplierName}
-              onChange={(e) => setSupplierName(e.target.value)}
-            />
-          </Field>
           <Field label="Bill date">
             <input
               className="input"
@@ -393,6 +408,7 @@ function NewPurchaseDrawer({
             />
           </Field>
         </div>
+        <VendorFields value={vendor} onChange={setVendor} vendors={vendors.data ?? []} />
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <p className="label mb-0">Items received</p>
@@ -402,7 +418,8 @@ function NewPurchaseDrawer({
           </div>
           {importing && (
             <LinesImport
-              onAdd={(added, newDesigns) => {
+              onAdd={(added, newDesigns, sheetVendor) => {
+                if (sheetVendor) setVendor(sheetVendor);
                 setLines((cur) => {
                   const kept = [...cur.filter((l) => l.sku.trim()), ...added];
                   return kept.length ? kept : [emptyLine()];
@@ -419,18 +436,40 @@ function NewPurchaseDrawer({
             priceLabel="Cost / pc"
             priceRequired
             optional={designs.length > 0}
+            autoPrice={(l) => resolveLine(l, index.get(l.sku), pricing, storefronts).cost}
+            extra={(line, change) => (
+              <PurchaseLineExtra
+                line={line}
+                info={index.get(line.sku)}
+                onChange={change}
+                pricing={pricing}
+                storefronts={storefronts}
+                canPrice={canPrice}
+              />
+            )}
           />
         </div>
         <div>
           <p className="label">New designs</p>
-          <NewDesignLines designs={designs} onChange={setDesigns} categories={categories.data ?? []} />
+          <NewDesignLines
+            designs={designs}
+            onChange={setDesigns}
+            categories={categories.data ?? []}
+            pricing={pricing}
+            storefronts={storefronts}
+          />
           {designs.length > 0 && (
             <p className="mt-2 text-right text-sm text-ink-500">
               Bill total{' '}
               <span className="ml-1 font-display text-xl text-ink-950">
                 {formatInr(
-                  lines.reduce((s, l) => s + Number(l.quantity || 0) * Number(l.price || 0), 0) +
-                    designsTotal(designs, categories.data ?? []),
+                  lines.reduce(
+                    (s, l) =>
+                      s +
+                      Number(l.quantity || 0) *
+                        Number(resolveLine(l, index.get(l.sku), pricing, storefronts).cost || 0),
+                    0,
+                  ) + designsTotal(designs, categories.data ?? [], pricing, storefronts),
                 )}
               </span>
             </p>
@@ -470,15 +509,29 @@ function NewPurchaseDrawer({
   );
 }
 
-/** Reads SKU, quantity and unit cost from a sheet and hands the checked lines to the purchase form. */
-function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[]) => void }) {
+const sheetPrices = (prices: { storefrontId: string; price: number }[] = []) =>
+  Object.fromEntries(prices.map((p) => [p.storefrontId, String(p.price)]));
+
+/** Reads a purchase sheet and hands its vendor and checked lines to the purchase form. */
+function LinesImport({
+  onAdd,
+}: {
+  onAdd: (lines: Line[], designs: DesignDraft[], vendor: VendorDraft | undefined) => void;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PurchaseLinesPreview | null>(null);
   const check = useMutation({
     mutationFn: (f: File) => api.imports.previewPurchaseLines(f, f.name),
-    onSuccess: setPreview,
+    onSuccess: (p) => {
+      setPreview(p);
+      setVendorAt(0);
+    },
   });
-  const valid = preview?.lines.filter((l) => !l.errors.length) ?? [];
+  // One bill has one vendor, so a sheet with several is entered a vendor at a time.
+  const [vendorAt, setVendorAt] = useState(0);
+  const vendors = preview?.vendors ?? [];
+  const lines = preview?.lines.filter((l) => vendors.length < 2 || (l.vendor ?? 0) === vendorAt) ?? [];
+  const valid = lines.filter((l) => !l.errors.length);
   const add = () => {
     // Rows naming the same new product (and category) become one design with a variation per row.
     const designs = new Map<string, DesignDraft>();
@@ -488,7 +541,10 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[])
       const d = designs.get(k) ?? {
         ...emptyDesign(l.newProduct.categoryId),
         name: l.newProduct.name,
-        cost: String(l.unitCost ?? ''),
+        cost: l.costCalculated ? undefined : String(l.unitCost ?? ''),
+        price: String(l.salePrice ?? ''),
+        weight: String(l.weightGrams ?? ''),
+        brandPrices: sheetPrices(l.prices),
         fixed: [],
       };
       const attrs = l.newProduct.attributes;
@@ -506,9 +562,13 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[])
           ...emptyLine(),
           sku: l.sku!,
           quantity: String(l.quantity),
-          price: String(l.unitCost ?? ''),
+          price: l.costCalculated ? '' : String(l.unitCost ?? ''),
+          salePrice: String(l.salePrice ?? ''),
+          weight: String(l.weightGrams ?? ''),
+          brandPrices: sheetPrices(l.prices),
         })),
       drafts,
+      vendors[vendorAt] && toVendorDraft(vendors[vendorAt]),
     );
     toast.success(`${valid.length} lines added from ${file?.name}`);
   };
@@ -516,8 +576,8 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[])
     <div className="mb-3 rounded-2xl bg-white p-4 ring-1 ring-gold-100">
       <div className="flex flex-wrap items-center gap-2">
         <p className="flex-1 text-sm text-ink-600">
-          Columns: SKU, Quantity, Unit cost. For a design you don't have yet, leave SKU empty and fill New product name,
-          Category and Variation.
+          One sheet holds the vendor's details and every item with its quantity, sale price, cost and weight. For a
+          design you don't have yet, leave SKU empty and fill New product name, Category and Variation.
         </p>
         <TemplateButton
           fetch={api.imports.purchaseTemplate}
@@ -545,6 +605,26 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[])
               Missing column: {preview.columnsMissing.join(', ')}
             </p>
           )}
+          {vendors.length > 1 && (
+            <Field
+              label="Vendor"
+              className="mb-3"
+              hint="A bill has one vendor. Save this one, then import the sheet again for the next."
+            >
+              <select className="input" value={vendorAt} onChange={(e) => setVendorAt(Number(e.target.value))}>
+                {vendors.map((v, i) => (
+                  <option key={`${v.name}|${v.gstin}`} value={i}>
+                    {v.name} ({preview.lines.filter((l) => (l.vendor ?? 0) === i).length} rows)
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {vendors.length === 1 && (
+            <p className="mb-2 text-sm text-ink-600">
+              Vendor: <span className="font-medium text-ink-900">{vendors[0].name}</span>
+            </p>
+          )}
           <div className="table-wrap max-h-64 overflow-y-auto rounded-xl ring-1 ring-ink-100">
             <table className="table">
               <thead className="sticky top-0 bg-white">
@@ -552,12 +632,13 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[])
                   <th>Row</th>
                   <th>Item</th>
                   <th className="text-right">Qty</th>
+                  <th className="text-right">Sale price</th>
                   <th className="text-right">Cost</th>
                   <th>Check</th>
                 </tr>
               </thead>
               <tbody>
-                {preview.lines.map((l) => (
+                {lines.map((l) => (
                   <tr key={l.row} className={l.errors.length ? 'bg-red-50/40' : undefined}>
                     <td className="text-ink-400 tabular-nums">{l.row}</td>
                     <td>
@@ -570,6 +651,9 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[])
                     </td>
                     <td className="text-right tabular-nums">{l.quantity ?? '—'}</td>
                     <td className="text-right tabular-nums">
+                      {l.salePrice !== undefined ? formatInr(l.salePrice) : '—'}
+                    </td>
+                    <td className="text-right tabular-nums">
                       {l.unitCost !== undefined ? formatInr(l.unitCost) : '—'}
                     </td>
                     <td className="max-w-56">
@@ -581,9 +665,9 @@ function LinesImport({ onAdd }: { onAdd: (lines: Line[], designs: DesignDraft[])
             </table>
           </div>
           <div className="mt-3 flex items-center justify-end gap-3">
-            {preview.total > valid.length && (
+            {lines.length > valid.length && (
               <span className="text-xs text-ink-500">
-                {preview.total - valid.length} rows with errors will be left out
+                {lines.length - valid.length} rows with errors will be left out
               </span>
             )}
             <button type="button" className="btn-secondary" onClick={() => setPreview(null)}>

@@ -20,18 +20,20 @@ import {
   Thumb,
 } from '../components/ui';
 import { api } from '../lib/api';
+import { labelsFor, useCatalogueSettings } from '../lib/catalogue';
 import { FIELD_LABELS, type LabelItem, SAMPLE_ITEM, SIZE_PRESETS, toLabelItem, withAllFields } from '../lib/labels';
 import { normaliseCode } from '../lib/scan';
 import { useSession } from '../lib/session';
 
 export interface PrintRequest {
-  items: { sku: string; copies: number }[];
+  /** Pieces to label; how many labels that takes depends on the brand. */
+  items: { sku: string; pieces: number }[];
 }
 
 type Tab = 'print' | 'design';
 interface Line {
   item: LabelItem;
-  copies: number;
+  pieces: number;
 }
 /** Rows shown in the list; the rest are still printed. */
 const SHOWN = 100;
@@ -51,8 +53,9 @@ export function LabelsPage() {
   });
   useEffect(() => {
     if (!sent.data) return;
-    const copies = new Map(initial.map((i) => [i.sku, i.copies]));
-    setLines(sent.data.items.map((d) => ({ item: toLabelItem(d), copies: copies.get(d.sku) ?? 1 })));
+    const pieces = new Map<string, number>();
+    for (const i of initial) pieces.set(i.sku, (pieces.get(i.sku) ?? 0) + i.pieces);
+    setLines(sent.data.items.map((d) => ({ item: toLabelItem(d), pieces: pieces.get(d.sku) ?? 1 })));
   }, [sent.data]);
 
   return (
@@ -86,7 +89,7 @@ export function LabelsPage() {
 
 // ── Print ──
 
-/** Adds lines, adding copies to SKUs already in the list. */
+/** Adds lines, adding pieces to SKUs already in the list. */
 function merge(cur: Line[], add: Line[]) {
   const at = new Map(cur.map((l, i) => [l.item.sku, i]));
   const next = [...cur];
@@ -95,7 +98,7 @@ function merge(cur: Line[], add: Line[]) {
     if (i === undefined) {
       at.set(l.item.sku, next.length);
       next.push(l);
-    } else next[i] = { ...next[i], copies: next[i].copies + l.copies };
+    } else next[i] = { ...next[i], pieces: next[i].pieces + l.pieces };
   }
   return next;
 }
@@ -114,7 +117,17 @@ function PrintTab({
   const { storefronts } = useSession();
   const [templateId, setTemplateId] = useState(templates[0].id);
   const template = templates.find((t) => t.id === templateId) ?? templates[0];
-  const [priceBrand, setPriceBrand] = useState<string | null | undefined>(undefined);
+  const { piecesPerLabel } = useCatalogueSettings();
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const brandId = picked === undefined ? template.config.priceStorefrontId : picked;
+  const [showPrice, setShowPrice] = useState(true);
+  /** Typed for this print only; otherwise the brand's setting. */
+  const [perLabelTyped, setPerLabelTyped] = useState<string>();
+  const perLabel = Number(perLabelTyped) || (brandId ? (piecesPerLabel[brandId] ?? 1) : 1);
+  const pickBrand = (id: string | null) => {
+    setPicked(id);
+    setPerLabelTyped(undefined);
+  };
   const [scan, setScan] = useState('');
   const [looking, setLooking] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -122,10 +135,13 @@ function PrintTab({
 
   const config: LabelConfig = {
     ...template.config,
-    priceStorefrontId: priceBrand === undefined ? template.config.priceStorefrontId : priceBrand,
+    priceStorefrontId: showPrice ? brandId : null,
   };
-  const brandName = storefronts.find((s) => s.id === config.priceStorefrontId)?.name;
-  const total = lines.reduce((s, l) => s + l.copies, 0);
+  const brandName = storefronts.find((s) => s.id === brandId)?.name;
+  const pieces = lines.reduce((s, l) => s + l.pieces, 0);
+  // Each SKU is boxed on its own, so its part-filled box gets a label too.
+  const labelCount = (per: number) => lines.reduce((s, l) => s + labelsFor(l.pieces, per), 0);
+  const total = labelCount(perLabel);
 
   const onScanKey = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return;
@@ -145,7 +161,7 @@ function PrintTab({
       setLines((cur) =>
         merge(
           cur,
-          r.items.map((d) => ({ item: toLabelItem(d), copies: 1 })),
+          r.items.map((d) => ({ item: toLabelItem(d), pieces: 1 })),
         ),
       );
     } catch (err) {
@@ -173,21 +189,21 @@ function PrintTab({
       <div className="min-w-0 space-y-4">
         <BulkAdd onAdd={(add) => setLines((cur) => merge(cur, add))} />
         <Card
-          title={`To print · ${lines.length.toLocaleString('en-IN')} item${lines.length === 1 ? '' : 's'}, ${total.toLocaleString('en-IN')} label${total === 1 ? '' : 's'}`}
+          title={`To print · ${lines.length.toLocaleString('en-IN')} item${lines.length === 1 ? '' : 's'}, ${pieces.toLocaleString('en-IN')} pcs → ${total.toLocaleString('en-IN')} label${total === 1 ? '' : 's'}`}
           action={
             lines.length > 0 && (
               <div className="flex gap-3 text-sm">
                 <button
                   type="button"
                   className="font-medium text-gold-600 hover:text-gold-700"
-                  onClick={() => setLines((cur) => cur.map((l) => ({ ...l, copies: Math.max(1, l.item.stock) })))}
+                  onClick={() => setLines((cur) => cur.map((l) => ({ ...l, pieces: Math.max(1, l.item.stock) })))}
                 >
-                  Copies = stock in hand
+                  Pieces = stock in hand
                 </button>
                 <button
                   type="button"
                   className="font-medium text-gold-600 hover:text-gold-700"
-                  onClick={() => setLines((cur) => cur.map((l) => ({ ...l, copies: 1 })))}
+                  onClick={() => setLines((cur) => cur.map((l) => ({ ...l, pieces: 1 })))}
                 >
                   1 each
                 </button>
@@ -221,7 +237,7 @@ function PrintTab({
           ) : (
             <>
               <ul className="divide-y divide-ink-100">
-                {shown.map(({ item, copies }) => (
+                {shown.map(({ item, pieces }) => (
                   <li key={item.sku} className="flex items-center gap-3 py-2.5">
                     <Thumb url={item.imageUrl} className="size-10" />
                     <div className="min-w-0 flex-1">
@@ -232,20 +248,27 @@ function PrintTab({
                         {item.sku} · {item.stock} in stock
                       </p>
                     </div>
+                    <span className="text-xs whitespace-nowrap text-ink-500 tabular-nums">
+                      {labelsFor(pieces, perLabel).toLocaleString('en-IN')} label
+                      {labelsFor(pieces, perLabel) === 1 ? '' : 's'} for
+                    </span>
                     <input
                       className="input w-20 text-center"
                       type="number"
                       min="1"
-                      aria-label={`Copies of ${item.sku}`}
-                      value={copies}
+                      aria-label={`Pieces of ${item.sku}`}
+                      value={pieces}
                       onChange={(e) =>
                         setLines((cur) =>
                           cur.map((l) =>
-                            l.item.sku === item.sku ? { ...l, copies: Math.max(1, Number(e.target.value) || 1) } : l,
+                            l.item.sku === item.sku
+                              ? { ...l, pieces: Math.max(1, Math.floor(Number(e.target.value)) || 1) }
+                              : l,
                           ),
                         )
                       }
                     />
+                    <span className="text-xs text-ink-500">pcs</span>
                     <button
                       type="button"
                       className="btn-ghost size-9 px-0 text-ink-400 hover:text-red-600"
@@ -284,20 +307,65 @@ function PrintTab({
                 ))}
               </select>
             </Field>
-            <Field label="Price shown">
-              <select
-                className="input"
-                value={config.priceStorefrontId ?? ''}
-                onChange={(e) => setPriceBrand(e.target.value || null)}
-              >
-                <option value="">No price</option>
+            <Field label="Labels for">
+              <select className="input" value={brandId ?? ''} onChange={(e) => pickBrand(e.target.value || null)}>
+                <option value="">No brand (no price)</option>
                 {storefronts.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} price
+                    {s.name}
                   </option>
                 ))}
               </select>
             </Field>
+            {brandId && (
+              <label className="flex items-center gap-2 text-sm text-ink-700">
+                <input type="checkbox" checked={showPrice} onChange={(e) => setShowPrice(e.target.checked)} />
+                Print the {brandName} price
+              </label>
+            )}
+            <label className="flex items-center gap-2 text-sm text-ink-700">
+              1 label per
+              <input
+                className="input h-9 w-20 text-center"
+                type="number"
+                min="1"
+                step="1"
+                aria-label="Pieces per label"
+                value={perLabelTyped ?? perLabel}
+                onChange={(e) => setPerLabelTyped(e.target.value)}
+                onBlur={() => !perLabelTyped && setPerLabelTyped(undefined)}
+              />
+              pcs
+            </label>
+            {lines.length > 0 && Object.keys(piecesPerLabel).length > 0 && (
+              <div className="rounded-xl bg-ivory p-3">
+                <p className="mb-1.5 text-xs font-medium text-ink-500">Labels each brand needs</p>
+                <ul className="space-y-0.5">
+                  {storefronts.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        className={cx(
+                          'flex w-full items-center justify-between rounded-lg px-2 py-1 text-sm hover:bg-white',
+                          s.id === brandId && 'bg-white font-medium ring-1 ring-ink-200',
+                        )}
+                        onClick={() => pickBrand(s.id)}
+                      >
+                        <span>
+                          {s.name}{' '}
+                          <span className="text-xs font-normal text-ink-400">
+                            1 per {piecesPerLabel[s.id] ?? 1} pcs
+                          </span>
+                        </span>
+                        <span className="tabular-nums">
+                          {labelCount(piecesPerLabel[s.id] ?? 1).toLocaleString('en-IN')}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex min-h-36 items-center justify-center rounded-xl bg-[repeating-linear-gradient(45deg,var(--color-ink-100),var(--color-ink-100)_6px,var(--color-ivory)_6px,var(--color-ivory)_12px)] p-4">
               <div
                 className="origin-center shadow-card ring-1 ring-ink-200"
@@ -324,21 +392,21 @@ function PrintTab({
         <PrintSheet
           config={config}
           brandName={brandName}
-          labels={lines.flatMap((l) => Array.from({ length: l.copies }, () => l.item))}
+          labels={lines.flatMap((l) => Array.from({ length: labelsFor(l.pieces, perLabel) }, () => l.item))}
         />
       )}
     </div>
   );
 }
 
-type CopiesMode = 'one' | 'stock';
+type PiecesMode = 'one' | 'stock';
 
 /** Picks many items at once: a category, a brand's products, new arrivals, items in stock or a SKU range. */
 function BulkAdd({ onAdd }: { onAdd: (lines: Line[]) => void }) {
   const { storefronts } = useSession();
   const categories = useQuery({ queryKey: ['categories'], queryFn: api.categories.list });
   const [f, setF] = useState<LabelItemsQuery>({ status: 'ACTIVE', inStock: true });
-  const [copies, setCopies] = useState<CopiesMode>('stock');
+  const [mode, setMode] = useState<PiecesMode>('stock');
   const [adding, setAdding] = useState(false);
   const set = (patch: Partial<LabelItemsQuery>) => setF((cur) => ({ ...cur, ...patch }));
   const clean: LabelItemsQuery = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '' && v !== undefined));
@@ -348,7 +416,7 @@ function BulkAdd({ onAdd }: { onAdd: (lines: Line[]) => void }) {
     placeholderData: (prev) => prev,
   });
   const n = count.data?.count ?? 0;
-  const labels = copies === 'one' ? n : (count.data?.stock ?? 0);
+  const pieces = mode === 'one' ? n : (count.data?.stock ?? 0);
 
   const add = async () => {
     setAdding(true);
@@ -356,8 +424,8 @@ function BulkAdd({ onAdd }: { onAdd: (lines: Line[]) => void }) {
       const r = await api.labels.items(clean);
       onAdd(
         r.items
-          .map((d) => ({ item: toLabelItem(d), copies: copies === 'one' ? 1 : Math.max(0, d.stock) }))
-          .filter((l) => l.copies > 0),
+          .map((d) => ({ item: toLabelItem(d), pieces: mode === 'one' ? 1 : Math.max(0, d.stock) }))
+          .filter((l) => l.pieces > 0),
       );
       toast.success(`Added ${r.items.length.toLocaleString('en-IN')} items`);
       if (r.truncated) toast.warning('Only the first 10,000 items were added. Narrow the filters to add the rest.');
@@ -436,19 +504,19 @@ function BulkAdd({ onAdd }: { onAdd: (lines: Line[]) => void }) {
           />
           Only items in stock
         </label>
-        <Segmented<CopiesMode>
-          value={copies}
-          onChange={setCopies}
+        <Segmented<PiecesMode>
+          value={mode}
+          onChange={setMode}
           options={[
-            { value: 'stock', label: 'A label per piece' },
+            { value: 'stock', label: 'All pieces in stock' },
             { value: 'one', label: '1 label each' },
           ]}
         />
         <div className="ml-auto flex items-center gap-3">
           <span className={cx('text-sm tabular-nums text-ink-500', count.isFetching && 'opacity-60')}>
-            {n.toLocaleString('en-IN')} items · {labels.toLocaleString('en-IN')} labels
+            {n.toLocaleString('en-IN')} items · {pieces.toLocaleString('en-IN')} pcs
           </span>
-          <button type="button" className="btn-gold" disabled={!n || !labels || adding} onClick={add}>
+          <button type="button" className="btn-gold" disabled={!n || !pieces || adding} onClick={add}>
             {adding ? <Spinner /> : <ListPlus className="size-4" />} Add {n.toLocaleString('en-IN')} items
           </button>
         </div>

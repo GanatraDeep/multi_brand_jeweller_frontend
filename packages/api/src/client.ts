@@ -72,6 +72,7 @@ import type {
   RoleInput,
   ProductImportPreview,
   ImportJob,
+  CatalogueSettings,
   LabelItemsQuery,
   LabelItemsResult,
   ProductUpdatePreview,
@@ -84,6 +85,7 @@ import type {
   LabelConfig,
   LabelTemplate,
   StockMovement,
+  Vendor,
   StoreCategory,
   StoreConfig,
   StoreProduct,
@@ -411,6 +413,11 @@ export function createApiClient(opts: ClientOptions) {
       /** Deletes categories that have no products. */
       remove: (ids: string[]) => request<{ deleted: number }>('POST', '/admin/categories/delete', { ids }),
     },
+    catalogueSettings: {
+      get: () => request<CatalogueSettings>('GET', '/admin/catalogue-settings'),
+      /** Owner only. */
+      save: (body: CatalogueSettings) => request<CatalogueSettings>('PUT', '/admin/catalogue-settings', body),
+    },
     approvals: {
       actions: () => request<{ key: string; label: string }[]>('GET', '/admin/approvals/actions'),
       rules: () => request<ApprovalRule[]>('GET', '/admin/approvals/rules'),
@@ -431,7 +438,9 @@ export function createApiClient(opts: ClientOptions) {
       create: (body: ProductInput) => request<Product>('POST', '/admin/products', body),
       update: (
         id: string,
-        body: Partial<Pick<ProductInput, 'name' | 'description' | 'status' | 'costPrice' | 'trackStock'>>,
+        body: Partial<
+          Pick<ProductInput, 'name' | 'description' | 'status' | 'costPrice' | 'weightGrams' | 'trackStock'>
+        >,
       ) => request<Product>('PATCH', `/admin/products/${id}`, body),
       /** "delete" archives products that already have orders, purchases or stock history. */
       bulk: (action: ProductBulkAction, ids: string[]) =>
@@ -480,6 +489,7 @@ export function createApiClient(opts: ClientOptions) {
     purchases: {
       list: (q: { search?: string; page?: number; pageSize?: number } = {}) =>
         request<Paged<Purchase>>('GET', '/admin/purchases', undefined, q),
+      vendors: () => request<Vendor[]>('GET', '/admin/purchases/vendors'),
       get: (id: string) => request<PurchaseDetail>('GET', `/admin/purchases/${id}`),
       /** `companyId` null pays a central bill. */
       recordPayment: (id: string, companyId: string | null, body: PaymentInput) =>

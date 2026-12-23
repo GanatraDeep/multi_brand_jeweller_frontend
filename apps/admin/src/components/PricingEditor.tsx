@@ -1,27 +1,75 @@
-import { formatInr, type Product, type Storefront, toNumber } from '@jeweller/api';
+import { calculatePrices, formatInr, type Product, type Storefront, toNumber } from '@jeweller/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
-import { useState } from 'react';
+import { Calculator, Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { titleCase } from '../lib/format';
 import { api } from '../lib/api';
+import { useCatalogueSettings } from '../lib/catalogue';
 import { BrandDot, Spinner } from './ui';
 
 /** One row per brand: price, discount, MOQ and visibility, each saved independently (PRD §30–34). */
 export function PricingEditor({ product, storefronts }: { product: Product; storefronts: Storefront[] }) {
+  const { pricing } = useCatalogueSettings();
+  const base = storefronts.find((s) => s.id === pricing.baseStorefrontId);
+  const current = product.storefronts.find((l) => l.storefrontId === base?.id);
+  const [typed, setTyped] = useState<string>();
+  const basePrice = typed ?? (current ? String(toNumber(current.price)) : '');
+  /** Calculated prices put in the boxes below, to check and save brand by brand. */
+  const [filled, setFilled] = useState<Record<string, number>>({});
+  const rules = pricing.categories.find((c) => c.categoryId === product.category.id)?.rules ?? pricing.rules;
+  const hasRules = storefronts.some((s) => s.id !== base?.id && rules.brands[s.id]);
   return (
     <div className="space-y-3">
+      {base && hasRules && (
+        <div className="flex flex-wrap items-end gap-2 rounded-xl bg-ivory p-4">
+          <label className="min-w-40 flex-1">
+            <span className="label">{base.name} sale price ₹</span>
+            <input
+              className="input"
+              type="number"
+              min="0"
+              step="0.01"
+              value={basePrice}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={!basePrice}
+            onClick={() => {
+              const n = Number(basePrice);
+              setFilled({ ...calculatePrices(pricing, product.category.id, n).brands, [base.id]: n });
+              toast.info('Prices filled in from your rules. Check each brand and save it.');
+            }}
+          >
+            <Calculator className="size-4" /> Fill in every brand
+          </button>
+        </div>
+      )}
       {storefronts.map((sf) => (
-        <PricingRow key={sf.id} product={product} storefront={sf} />
+        <PricingRow key={sf.id} product={product} storefront={sf} filled={filled} />
       ))}
     </div>
   );
 }
 
-function PricingRow({ product, storefront }: { product: Product; storefront: Storefront }) {
+function PricingRow({
+  product,
+  storefront,
+  filled,
+}: {
+  product: Product;
+  storefront: Storefront;
+  filled: Record<string, number>;
+}) {
   const qc = useQueryClient();
   const listing = product.storefronts.find((l) => l.storefrontId === storefront.id);
   const [price, setPrice] = useState(listing ? String(toNumber(listing.price)) : '');
+  useEffect(() => {
+    if (filled[storefront.id] !== undefined) setPrice(String(filled[storefront.id]));
+  }, [filled, storefront.id]);
   const [discount, setDiscount] = useState(listing ? String(toNumber(listing.discountPercent)) : '0');
   const [moq, setMoq] = useState(listing?.moq ? String(listing.moq) : '');
   const [visible, setVisible] = useState(listing?.isVisible ?? true);

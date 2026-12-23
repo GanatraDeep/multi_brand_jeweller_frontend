@@ -27,6 +27,7 @@ at the server.
 - Products: create with auto SKU from the category (RG001…), images, and per-brand price, discount and MOQ
 - Purchases: stock in, supplier, payment
 - Sales: stock out with brand price lists, customer, payment, cancel (returns stock)
+- Pricing and labels (owner): price rules from the base brand's sale price, pieces per label for each brand, and whether products can be added without a purchase
 - Inventory: stock list with quantity and value, out-of-stock filter
 - Storefronts: list brands and add a new one
 

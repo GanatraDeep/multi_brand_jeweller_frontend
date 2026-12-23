@@ -361,6 +361,8 @@ export interface Product {
   description: string | null;
   status: ProductStatus;
   costPrice: Decimal;
+  /** Grams per piece. */
+  weightGrams: Decimal | null;
   /** Off for made-to-order items: orders never check or reduce stock. */
   trackStock: boolean;
   /** Variation choices when stock is kept for the product as a whole. */
@@ -397,6 +399,8 @@ export interface ProductInput {
   categoryId: string;
   status?: ProductStatus;
   costPrice?: number;
+  /** Grams per piece; null clears it. */
+  weightGrams?: number | null;
   images?: { url: string; alt?: string }[];
   variants?: Record<string, string>[];
   /** Default: the category's setting. */
@@ -491,14 +495,42 @@ export interface StockList extends Paged<StockRow> {
   summary: { totalPieces: number; totalValue: number };
 }
 
+export interface VendorInput {
+  name: string;
+  gstin?: string;
+  phone?: string;
+  address?: string;
+}
+
+/** A vendor saved from an earlier bill. */
+export interface Vendor {
+  id: string;
+  name: string;
+  gstin: string | null;
+  phone: string | null;
+  address: string | null;
+}
+
+export interface PurchaseLineInput {
+  sku: string;
+  quantity: number;
+  unitCost: number;
+  weightGrams?: number;
+  /** Sale price on the base brand, kept on the bill. */
+  salePrice?: number;
+  /** New sale prices for the product; brands left out keep theirs. */
+  prices?: { storefrontId: string; price: number }[];
+}
+
 export interface PurchaseInput {
   /** The company whose books the bill belongs in. Omit for a central purchase (shared stock). */
   companyId?: string;
   supplierId?: string;
-  supplierName?: string;
+  /** A vendor with the same GST no. or name is reused and its details updated. */
+  supplier?: VendorInput;
   purchaseDate?: string;
   /** Existing SKUs, or new designs that are created with the purchase. */
-  items: ({ sku: string; quantity: number; unitCost: number } | NewProductLine)[];
+  items: (PurchaseLineInput | NewProductLine)[];
   amountPaid?: number;
   paymentMethod?: PaymentMethod;
   notes?: string;
@@ -508,6 +540,7 @@ export interface PurchaseInput {
 export interface NewProductLine {
   newProduct: Omit<ProductInput, 'costPrice' | 'openingStock'>;
   unitCost: number;
+  salePrice?: number;
   quantities: number[];
 }
 
@@ -528,13 +561,18 @@ export interface Purchase {
   _count?: { items: number };
 }
 
-export interface PurchaseDetail extends Purchase {
+export interface PurchaseDetail extends Omit<Purchase, 'supplier'> {
+  supplier: Vendor | null;
+  /** Products whose new sale prices wait for the owner's approval (only right after saving). */
+  pricesSentForApproval?: number;
   payments: { id: string; amount: Decimal; method: PaymentMethod; paidAt: string; reference: string | null }[];
   items: {
     id: string;
     quantity: number;
     unitCost: Decimal;
     lineTotal: Decimal;
+    salePrice: Decimal | null;
+    weightGrams: Decimal | null;
     variant: { sku: string; product: { name: string } };
   }[];
 }
@@ -747,6 +785,14 @@ export interface PurchaseLinePreview {
   name?: string;
   quantity?: number;
   unitCost?: number;
+  /** The unit cost came from the price rule, not the sheet. */
+  costCalculated?: boolean;
+  weightGrams?: number;
+  salePrice?: number;
+  /** Other brands' prices typed in the sheet, used instead of the calculated ones. */
+  prices?: { storefrontId: string; price: number }[];
+  /** Index into `vendors`; missing when the sheet names none. */
+  vendor?: number;
   newProduct?: { name: string; categoryId: string; categoryName: string; attributes: Record<string, string> };
   errors: string[];
   warnings: string[];
@@ -754,6 +800,7 @@ export interface PurchaseLinePreview {
 
 export interface PurchaseLinesPreview {
   columnsMissing: string[];
+  vendors: VendorInput[];
   total: number;
   valid: number;
   lines: PurchaseLinePreview[];
@@ -1103,4 +1150,43 @@ export interface LabelItemsResult {
   stock: number;
   items: LabelItemDto[];
   truncated?: boolean;
+}
+
+// ── Catalogue settings ──
+
+export type PriceStepOp = 'ADD' | 'SUBTRACT' | 'ADD_PERCENT' | 'SUBTRACT_PERCENT';
+export interface PriceStep {
+  op: PriceStepOp;
+  value: number;
+}
+
+/** How one price follows from the base sale price. */
+export interface PriceRule {
+  /** Going up; the last one has `upTo: null` and covers every higher price. */
+  bands: { upTo: number | null; steps: PriceStep[] }[];
+  /** Round to a multiple of `to` rupees; 0 keeps paise. */
+  round: { to: number; mode: 'NEAREST' | 'UP' | 'DOWN' };
+}
+
+export interface PriceRuleSet {
+  /** Purchase price; null = typed by hand. */
+  cost: PriceRule | null;
+  /** Sale price per storefront id; one without a rule is priced by hand. */
+  brands: Record<string, PriceRule>;
+}
+
+export interface Pricing {
+  /** The brand whose sale price is typed in. */
+  baseStorefrontId: string | null;
+  rules: PriceRuleSet;
+  /** Categories with their own rules, used instead of `rules`. */
+  categories: { categoryId: string; rules: PriceRuleSet }[];
+}
+
+export interface CatalogueSettings {
+  /** Off = new products come in only through purchases. */
+  directProductAdd: boolean;
+  pricing: Pricing;
+  /** Pieces covered by one barcode label, per storefront id; one left out prints a label per piece. */
+  piecesPerLabel: Record<string, number>;
 }

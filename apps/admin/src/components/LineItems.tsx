@@ -1,7 +1,7 @@
 import type { Product } from '@jeweller/api';
 import { formatInr, toNumber } from '@jeweller/api';
 import { Plus, ScanBarcode, Trash2 } from 'lucide-react';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { addScanned, normaliseCode } from '../lib/scan';
 
@@ -10,6 +10,12 @@ export interface Line {
   sku: string;
   quantity: string;
   price: string;
+  /** Typed in by hand, so an automatic price no longer fills it. */
+  priceTouched?: boolean;
+  /** Purchases: grams per piece, base sale price and hand-set prices of the other brands. */
+  weight?: string;
+  salePrice?: string;
+  brandPrices?: Record<string, string>;
 }
 
 let seq = 0;
@@ -19,6 +25,7 @@ export interface SkuInfo {
   name: string;
   imageUrl?: string;
   stock: number;
+  product: Product;
   /** Price from the selected brand's list, after discount. */
   listPrice?: number;
 }
@@ -37,6 +44,7 @@ export function skuIndex(products: Product[] | undefined, storefrontId?: string)
         name: attrs ? `${p.name} · ${attrs}` : p.name,
         imageUrl: p.images[0]?.url,
         stock: v.stockQuantity,
+        product: p,
         listPrice,
       });
     }
@@ -53,6 +61,8 @@ export function LineItems({
   priceRequired,
   optional,
   showStock,
+  autoPrice,
+  extra,
 }: {
   lines: Line[];
   onChange: (lines: Line[]) => void;
@@ -62,10 +72,15 @@ export function LineItems({
   /** Blank lines may be left empty (they are dropped on save), e.g. when the purchase only has new designs. */
   optional?: boolean;
   showStock?: boolean;
+  /** Fills the price until someone types one, e.g. the purchase price from the price rules. */
+  autoPrice?: (line: Line) => string;
+  /** More fields under a line. */
+  extra?: (line: Line, onChange: (patch: Partial<Line>) => void) => ReactNode;
 }) {
   const update = (key: number, patch: Partial<Line>) =>
     onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const unit = (l: Line) => (l.price ? Number(l.price) : (index.get(l.sku)?.listPrice ?? 0));
+  const shown = (l: Line) => l.price || (l.priceTouched ? '' : (autoPrice?.(l) ?? ''));
+  const unit = (l: Line) => (shown(l) ? Number(shown(l)) : (index.get(l.sku)?.listPrice ?? 0));
   const total = lines.reduce((s, l) => s + Number(l.quantity || 0) * unit(l), 0);
 
   const [scan, setScan] = useState('');
@@ -156,8 +171,9 @@ export function LineItems({
                   aria-label={priceLabel}
                   placeholder={info?.listPrice !== undefined ? String(info.listPrice) : '₹ price'}
                   required={priceRequired && info?.listPrice === undefined && (!optional || !!l.sku)}
-                  value={l.price}
-                  onChange={(e) => update(l.key, { price: e.target.value })}
+                  value={shown(l)}
+                  onChange={(e) => update(l.key, { price: e.target.value, priceTouched: true })}
+                  onBlur={() => !l.price && l.priceTouched && update(l.key, { priceTouched: false })}
                 />
                 <button
                   type="button"
@@ -182,6 +198,7 @@ export function LineItems({
                   )}
                 </p>
               )}
+              {l.sku && extra?.(l, (patch) => update(l.key, patch))}
             </div>
           );
         })}

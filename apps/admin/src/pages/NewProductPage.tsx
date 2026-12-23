@@ -6,13 +6,16 @@ import { type FormEvent, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { BrandDot, Card, cx, ErrorText, Field, PageHeader, Spinner, Toggle } from '../components/ui';
+import { PurchaseOnlyNotice } from '../components/PurchaseOnlyNotice';
 import { api } from '../lib/api';
+import { resolvePrices, useCatalogueSettings } from '../lib/catalogue';
 import { titleCase } from '../lib/format';
 import { useSession } from '../lib/session';
 
 interface ListingDraft {
   enabled: boolean;
-  price: string;
+  /** Undefined until typed: the price then follows the price rules. */
+  price?: string;
   discountPercent: string;
   moq: string;
 }
@@ -36,7 +39,10 @@ export function NewProductPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [costPrice, setCostPrice] = useState('');
+  /** Undefined until typed: the cost then follows the price rule. */
+  const [costTyped, setCostTyped] = useState<string>();
+  const [weight, setWeight] = useState('');
+  const { pricing, directProductAdd } = useCatalogueSettings();
   const [images, setImages] = useState<string[]>([]);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
@@ -53,10 +59,29 @@ export function NewProductPage() {
   const stockByVariant = stockByVariantOverride ?? category?.stockByVariant ?? true;
   const skuCount = stockByVariant ? variants.length || 1 : 1;
 
-  const listing = (id: string): ListingDraft =>
-    listings[id] ?? { enabled: true, price: '', discountPercent: '0', moq: '' };
+  const listing = (id: string): ListingDraft => listings[id] ?? { enabled: true, discountPercent: '0', moq: '' };
   const updateListing = (id: string, patch: Partial<ListingDraft>) =>
     setListings((prev) => ({ ...prev, [id]: { ...listing(id), ...patch } }));
+
+  const resolved = resolvePrices(
+    {
+      price: (pricing.baseStorefrontId && listing(pricing.baseStorefrontId).price) || '',
+      cost: costTyped,
+      brandPrices: Object.fromEntries(
+        Object.entries(listings).flatMap(([id, l]) => (l.price === undefined ? [] : [[id, l.price]])),
+      ),
+    },
+    pricing,
+    categoryId || undefined,
+    storefronts,
+  );
+  const autoPrice = new Map(resolved.brands.filter((b) => b.auto).map((b) => [b.storefront.id, b.value]));
+  /** What the price box of a brand shows. */
+  const priceOf = (id: string) => listing(id).price ?? autoPrice.get(id) ?? '';
+  // The brand the others are calculated from comes first.
+  const ordered = [...storefronts].sort(
+    (a, b) => Number(b.id === pricing.baseStorefrontId) - Number(a.id === pricing.baseStorefrontId),
+  );
 
   const toggleValue = (attr: string, value: string) =>
     setSelected((prev) => {
@@ -68,10 +93,10 @@ export function NewProductPage() {
     mutationFn: () => {
       const listingInputs: ListingInput[] = storefronts
         .map((sf) => ({ sf, l: listing(sf.id) }))
-        .filter(({ l }) => l.enabled && l.price)
+        .filter(({ sf, l }) => l.enabled && priceOf(sf.id))
         .map(({ sf, l }) => ({
           storefrontId: sf.id,
-          price: Number(l.price),
+          price: Number(priceOf(sf.id)),
           discountPercent: Number(l.discountPercent || 0),
           moq: l.moq ? Number(l.moq) : null,
         }));
@@ -79,7 +104,8 @@ export function NewProductPage() {
         name,
         description: description || undefined,
         categoryId,
-        costPrice: Number(costPrice || 0),
+        costPrice: Number(resolved.cost || 0),
+        weightGrams: weight ? Number(weight) : undefined,
         images: images.map((url) => ({ url })),
         variants,
         stockByVariant,
@@ -106,11 +132,12 @@ export function NewProductPage() {
   };
 
   const copyFirstPrice = () => {
-    const first = storefronts.map((s) => listing(s.id)).find((l) => l.price);
+    const first = ordered.map((s) => priceOf(s.id)).find(Boolean);
     if (!first) return;
-    for (const sf of storefronts) updateListing(sf.id, { price: first.price });
+    for (const sf of storefronts) updateListing(sf.id, { price: first });
   };
 
+  if (!directProductAdd) return <PurchaseOnlyNotice />;
   return (
     <>
       <Link to="/products" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
@@ -149,14 +176,28 @@ export function NewProductPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="Purchase cost per piece (₹)">
+              <Field
+                label="Purchase cost per piece (₹)"
+                hint={resolved.costAuto ? 'From your price rule; type to change it' : undefined}
+              >
                 <input
                   className="input"
                   type="number"
                   min="0"
                   step="0.01"
-                  value={costPrice}
-                  onChange={(e) => setCostPrice(e.target.value)}
+                  value={resolved.cost}
+                  onChange={(e) => setCostTyped(e.target.value)}
+                  onBlur={() => costTyped === '' && setCostTyped(undefined)}
+                />
+              </Field>
+              <Field label="Weight per piece (g)">
+                <input
+                  className="input"
+                  type="number"
+                  min="0.001"
+                  step="0.001"
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
                 />
               </Field>
               <Field label="Description" className="sm:col-span-2">
@@ -328,9 +369,11 @@ export function NewProductPage() {
             }
           >
             <div className="space-y-3">
-              {storefronts.map((sf) => {
+              {ordered.map((sf) => {
                 const l = listing(sf.id);
-                const final = l.price ? Number(l.price) * (1 - Number(l.discountPercent || 0) / 100) : 0;
+                const price = priceOf(sf.id);
+                const auto = l.price === undefined && autoPrice.has(sf.id);
+                const final = price ? Number(price) * (1 - Number(l.discountPercent || 0) / 100) : 0;
                 return (
                   <div
                     key={sf.id}
@@ -357,7 +400,9 @@ export function NewProductPage() {
                     </label>
                     {l.enabled && (
                       <div className="grid grid-cols-3 gap-2">
-                        <span className="text-[11px] text-ink-400">Price (₹)</span>
+                        <span className="text-[11px] text-ink-400">
+                          Price (₹) {auto && <span className="font-medium text-gold-700">Auto</span>}
+                        </span>
                         <span className="text-[11px] text-ink-400">Discount (%)</span>
                         <span className="text-[11px] text-ink-400">Min. order (pcs)</span>
                         <input
@@ -367,7 +412,7 @@ export function NewProductPage() {
                           step="0.01"
                           placeholder="Price ₹"
                           aria-label="Price"
-                          value={l.price}
+                          value={price}
                           onChange={(e) => updateListing(sf.id, { price: e.target.value })}
                         />
                         <input
@@ -423,7 +468,7 @@ export function NewProductPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-ink-500">Listed on</dt>
-                <dd>{storefronts.filter((s) => listing(s.id).enabled && listing(s.id).price).length} brands</dd>
+                <dd>{storefronts.filter((s) => listing(s.id).enabled && priceOf(s.id)).length} brands</dd>
               </div>
             </dl>
             <button type="submit" className="btn-gold mt-5 h-11 w-full" disabled={create.isPending}>

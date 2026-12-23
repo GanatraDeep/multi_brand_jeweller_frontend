@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
+
+/* Each brand sets these from its Storefront studio design; everything else derives from them. */
+@theme inline {
+  --color-brand: var(--brand-primary);
+  --color-brand-soft: color-mix(in oklab, var(--brand-primary) 10%, white);
+  --color-brand-deep: color-mix(in oklab, var(--brand-primary) 70%, black);
+  --color-accent: var(--brand-accent, #1c1917);
+  --font-sans: var(--body-font, "Inter Variable"), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--heading-font, "Fraunces Variable"), ui-serif, Georgia, serif;
+  --radius-store: var(--store-radius, 1rem);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply font-sans;
+  background: var(--store-bg, #faf8f5);
+  color: var(--store-text, #1c1917);
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Buttons follow the brand's button style: pill, solid (soft corners) or outline. */
+.btn-store {
+  @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold transition;
+  border-radius: var(--btn-radius, 9999px);
+  background: var(--btn-bg, var(--brand-primary));
+  color: var(--btn-fg, white);
+  border: 1.5px solid var(--btn-border, transparent);
+}
+.btn-store:hover {
+  filter: brightness(0.92);
+}
+.btn-store-light {
+  @apply inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold transition;
+  border-radius: var(--btn-radius, 9999px);
+  background: white;
+  color: #1c1917;
+}
+.btn-store-light:hover {
+  background: #f5f5f4;
+}
+
+.prose-store p {
+  @apply mb-4 leading-relaxed;
+}
+.prose-store h2 {
+  @apply mt-8 mb-3 font-display text-2xl;
+}
+.prose-store h3 {
+  @apply mt-6 mb-2 text-lg font-semibold;
+}
+.prose-store ul {
+  @apply mb-4 list-disc space-y-1 pl-5;
+}
+.prose-store a {
+  @apply text-brand underline underline-offset-2;
+}
+.prose-store ol {
+  @apply mb-4 list-decimal space-y-1 pl-5;
+}
+.prose-store blockquote {
+  @apply my-6 border-l-2 border-brand pl-5 font-display text-xl italic opacity-90;
+}
+.prose-store figure {
+  @apply my-8;
+}
+.prose-store figure img {
+  @apply w-full rounded-store object-cover;
+}
+.prose-store figcaption {
+  @apply mt-2 text-center text-sm opacity-60;
+}
+
+@keyframes fadein {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

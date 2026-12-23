@@ -21,6 +21,7 @@ import type {
   StorePage,
   StorePageInput,
 } from './design';
+import { catalogueApi, integrationApi, type PublicCatalogue } from './integrations';
 import type {
   MailAccount,
   MailAccountInput,
@@ -502,7 +503,11 @@ export function createApiClient(opts: ClientOptions) {
       cancel: (id: string, companyId: string, reason?: string) =>
         request<SaleDetail>('POST', `/admin/sales/${id}/cancel`, { companyId, reason }),
     },
+    catalogues: catalogueApi(request),
+    integrations: integrationApi(request),
     store: {
+      catalogue: (token: string, q: { search?: string; category?: string; page?: number; pageSize?: number } = {}) =>
+        request<PublicCatalogue>('GET', `/store/catalogues/${encodeURIComponent(token)}`, undefined, q),
       config: () => request<StoreConfig>('GET', '/store/config'),
       categories: () => request<StoreCategory[]>('GET', '/store/categories'),
       products: (

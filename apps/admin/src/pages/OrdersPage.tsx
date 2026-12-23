@@ -4,6 +4,7 @@ import { Check, FileText, Plus, Search, ShoppingBag, XCircle } from 'lucide-reac
 import { Link, useNavigate } from 'react-router';
 import { type FormEvent, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { CataloguePanel } from '../components/CataloguePanel';
 import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
 import {
@@ -297,6 +298,16 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
           <ErrorText error={advance.error ?? cancel.error} />
 
           {s.status !== 'CANCELLED' && <InvoicePanel sale={s} onDone={() => void order.refetch()} />}
+          {s.status !== 'CANCELLED' && (
+            <CataloguePanel
+              key={s.id}
+              companyId={s.companyId}
+              storefrontId={s.storefront?.id}
+              saleId={s.id}
+              itemCount={s.items.length}
+              onSent={() => void order.refetch()}
+            />
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="card p-4">
@@ -489,6 +500,18 @@ function InvoicePanel({ sale, onDone }: { sale: SaleDetail; onDone: () => void }
   );
 }
 
+/** Every product, so orders are not limited to the first page of the catalogue. */
+async function allProducts() {
+  const first = await api.products.list({ pageSize: 200 });
+  const items = [...first.items];
+  for (let page = 2; items.length < first.total; page++) {
+    const next = await api.products.list({ pageSize: 200, page });
+    if (!next.items.length) break;
+    items.push(...next.items);
+  }
+  return { ...first, items };
+}
+
 function NewOrderDrawer({
   open,
   onClose,
@@ -501,8 +524,8 @@ function NewOrderDrawer({
   const qc = useQueryClient();
   const { companies, storefronts, scopedCompany } = useSession();
   const products = useQuery({
-    queryKey: ['products', 'all-for-lines'],
-    queryFn: () => api.products.list({ pageSize: 200 }),
+    queryKey: ['products', 'all-for-order'],
+    queryFn: allProducts,
     enabled: open,
   });
   const brandOptions = scopedCompany ? storefronts.filter((s) => s.companyId === scopedCompany.id) : storefronts;
@@ -625,6 +648,22 @@ function NewOrderDrawer({
           <p className="label">Items</p>
           <LineItems lines={lines} onChange={setLines} index={index} priceLabel="Unit price" priceRequired showStock />
         </div>
+        <CataloguePanel
+          companyId={effectiveCompany}
+          storefrontId={storefrontId || undefined}
+          itemCount={lines.filter((l) => l.sku).length}
+          draft={() => ({
+            customerName: customerName || undefined,
+            customerPhone: customerPhone || undefined,
+            items: lines
+              .filter((l) => l.sku)
+              .map((l) => ({
+                sku: l.sku,
+                quantity: Math.max(1, Number(l.quantity) || 1),
+                price: l.price ? Number(l.price) : undefined,
+              })),
+          })}
+        />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Amount received (₹)">

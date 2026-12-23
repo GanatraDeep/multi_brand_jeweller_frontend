@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Mail,
   type LucideIcon,
+  Plug,
   ScanBarcode,
   ShieldCheck,
   ShoppingBag,
@@ -44,6 +45,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'approvals', to: '/approvals', label: 'Approvals', icon: ShieldCheck },
   { key: 'attendance', to: '/attendance', label: 'Attendance', icon: CalendarCheck },
   { key: 'mail', to: '/settings/email', label: 'Email', icon: Mail, superOnly: true },
+  { key: 'integrations', to: '/settings/integrations', label: 'WhatsApp & APIs', icon: Plug, superOnly: true },
   { key: 'invoiceTemplates', to: '/invoice-templates', label: 'Invoice templates', icon: FileCog, superOnly: true },
 ];
 
@@ -71,6 +73,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     link('team'),
     link('invoiceTemplates'),
     link('mail'),
+    link('integrations'),
     link('attendance'),
     link('approvals'),
   ],

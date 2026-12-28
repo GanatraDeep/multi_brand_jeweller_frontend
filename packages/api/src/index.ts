@@ -1,3 +1,4 @@
+export * from './affiliates';
 export * from './client';
 export * from './design';
 export * from './format';

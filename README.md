@@ -22,6 +22,9 @@ asks the API which brand owns it, and renders that brand: B2B brands show the wh
 the brand's display mode. **A new brand needs no code change or deploy**: add it in the admin and point its domain
 at the server.
 
+A brand with an affiliate program also serves `/affiliates` (what the program offers, sign-up and sign-in) and
+`/affiliate` (the affiliate's own panel) on its website. Both are managed from Affiliates in the admin.
+
 ## Month-1 MVP in the admin
 
 - Products: create with auto SKU from the category (RG001…), images, and per-brand price, discount and MOQ

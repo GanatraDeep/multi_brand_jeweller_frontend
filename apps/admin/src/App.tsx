@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { Skeleton } from './components/ui';
 import { SessionProvider } from './lib/session';
+import { AffiliatePage } from './pages/AffiliatePage';
+import { AffiliatesPage } from './pages/AffiliatesPage';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { IntegrationEditorPage } from './pages/IntegrationEditorPage';
@@ -78,6 +80,8 @@ export function App() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="shipping" element={<ShippingPage />} />
+        <Route path="affiliates" element={<AffiliatesPage />} />
+        <Route path="affiliates/:storefrontId/:id" element={<AffiliatePage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="carts" element={<CartsPage />} />
         <Route path="products" element={<ProductsPage />} />

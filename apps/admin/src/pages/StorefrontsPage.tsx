@@ -1,6 +1,6 @@
 import type { BusinessModel, PriceDisplay, Storefront } from '@jeweller/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Globe, Palette, Pencil, Plus, Receipt, Store } from 'lucide-react';
+import { ExternalLink, Globe, Megaphone, Palette, Pencil, Plus, Receipt, Store } from 'lucide-react';
 import { CompanyBillingDrawer } from '../components/CompanyBillingDrawer';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -124,6 +124,14 @@ export function StorefrontsPage() {
                     {s.domains.length > 1 && <span className="text-xs text-ink-400">+{s.domains.length - 1}</span>}
                   </span>
                   <span className="flex shrink-0 items-center gap-4">
+                    {me.isSuperAdmin && (
+                      <Link
+                        to={`/affiliates?brand=${s.id}`}
+                        className="inline-flex items-center gap-1 font-medium text-ink-700 hover:text-ink-950"
+                      >
+                        <Megaphone className="size-3.5" /> Affiliates
+                      </Link>
+                    )}
                     {me.isSuperAdmin && (
                       <Link
                         to={`/storefronts/${s.id}/studio`}

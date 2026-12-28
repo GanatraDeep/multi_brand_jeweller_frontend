@@ -778,6 +778,13 @@ export interface SaleDetail extends Sale {
   events: { id: string; status: SaleStatus; note: string | null; createdAt: string; user: { name: string } | null }[];
   createdBy: { name: string } | null;
   invoice: { id: string; number: string } | null;
+  /** The affiliate who brought the order in. */
+  referral: {
+    via: 'LINK' | 'COUPON';
+    net: Decimal;
+    status: 'PENDING' | 'APPROVED' | 'REVERSED';
+    affiliate: { id: string; name: string; code: string; storefrontId: string };
+  } | null;
   /** Offers used on the order. */
   redemptions: {
     id: string;
@@ -963,6 +970,8 @@ export interface StoreConfig {
   settings: Record<string, unknown>;
   /** Whether the website takes orders, how customers can pay and what delivery costs. */
   checkout: PublicCheckout;
+  /** Null when the brand has no affiliate program; `open` when anyone can apply on the website. */
+  affiliates: { open: boolean } | null;
 }
 
 export interface StoreCategory {

@@ -1,3 +1,4 @@
+import { affiliateApi, affiliatePanelApi } from './affiliates';
 import type {
   BlogPost,
   CartQuote,
@@ -678,9 +679,11 @@ export function createApiClient(opts: ClientOptions) {
         request<StickerTemplate>('PATCH', `/admin/shipping/templates/${id}`, body),
       removeTemplate: (id: string) => request<void>('DELETE', `/admin/shipping/templates/${id}`),
     },
+    affiliates: affiliateApi(request),
     catalogues: catalogueApi(request),
     integrations: integrationApi(request),
     store: {
+      affiliate: affiliatePanelApi(request),
       catalogue: (token: string, q: { search?: string; category?: string; page?: number; pageSize?: number } = {}) =>
         request<PublicCatalogue>('GET', `/store/catalogues/${encodeURIComponent(token)}`, undefined, q),
       config: () => request<StoreConfig>('GET', '/store/config'),

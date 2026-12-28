@@ -7,6 +7,11 @@ export const BRAND_COOKIE = 'brand';
 /** httpOnly cookie holding the signed-in customer's token for this brand. */
 export const CUSTOMER_COOKIE = 'customer';
 
+/** httpOnly cookie holding the signed-in affiliate's token for this brand. */
+export const AFFILIATE_COOKIE = 'affiliate';
+/** httpOnly cookie with the code of the affiliate whose link brought this shopper here. */
+export const REF_COOKIE = 'ref';
+
 export const brandOverrideAllowed = () => process.env.ALLOW_BRAND_OVERRIDE === 'true';
 
 /**
@@ -44,6 +49,37 @@ export const getCustomerApi = cache(async () => {
     }),
   };
 });
+
+/** The affiliate's own panel; `signedIn` says whether there is a token to try. */
+export const getAffiliateApi = cache(async () => {
+  const token = (await cookies()).get(AFFILIATE_COOKIE)?.value;
+  const client = createApiClient({
+    baseUrl: apiUrl(),
+    headers: { ...(await brandHeaders()), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    init: { cache: 'no-store' },
+  });
+  return { signedIn: !!token, api: client.store.affiliate };
+});
+
+/** The signed-in affiliate, or null when nobody is signed in or their sign-in has ended. */
+export const getAffiliate = cache(async () => {
+  const { signedIn, api } = await getAffiliateApi();
+  if (!signedIn) return null;
+  try {
+    return await api.me();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return null;
+    throw e;
+  }
+});
+
+/** Address this website is being visited on, e.g. "https://brand.com". */
+export async function siteOrigin() {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
+  const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  return `${h.get('x-forwarded-proto')?.split(',')[0] ?? (local ? 'http' : 'https')}://${host}`;
+}
 
 /** Storefront config for this request, or null when no brand serves this host. */
 export const getStoreConfig = cache(async (): Promise<StoreConfig | null> => {

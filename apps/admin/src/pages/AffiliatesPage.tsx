@@ -282,7 +282,7 @@ function AffiliateList({
                     <td className="font-mono text-xs">{a.code}</td>
                     <td className="whitespace-nowrap">
                       {formatRate(a.commission)}
-                      {a.commission.isDefault && <span className="text-xs text-ink-400"> default</span>}
+                      {a.commission.isDefault && <span className="block text-xs text-ink-400">default</span>}
                     </td>
                     <td className="whitespace-nowrap text-ink-500">
                       {a.assignments ? `${a.assignments} chosen` : 'Everything'}

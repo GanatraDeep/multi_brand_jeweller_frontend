@@ -458,6 +458,20 @@ function OrderDrawer({ id, onClose }: { id: string | null; onClose: () => void }
           )}
           <ErrorText error={advance.error ?? cancel.error ?? setSource.error} />
 
+          {s.referral && (
+            <Link
+              to={`/affiliates/${s.referral.affiliate.storefrontId}/${s.referral.affiliate.id}?tab=orders`}
+              className="flex items-center justify-between gap-3 rounded-xl bg-gold-50 px-4 py-3 text-sm hover:bg-gold-100"
+            >
+              <span>
+                Brought in by <strong className="font-medium">{s.referral.affiliate.name}</strong>{' '}
+                {s.referral.via === 'COUPON' ? 'with their coupon' : 'through their link'}
+              </span>
+              <span className="shrink-0 text-ink-500">
+                {s.referral.status === 'REVERSED' ? 'No commission' : `${formatInr(s.referral.net)} commission`}
+              </span>
+            </Link>
+          )}
           {s.status !== 'CANCELLED' && <InvoicePanel sale={s} onDone={() => void order.refetch()} />}
           {s.status !== 'CANCELLED' && (
             <CataloguePanel

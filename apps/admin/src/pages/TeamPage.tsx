@@ -32,6 +32,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   'sales.write': 'Create and process orders',
   'users.manage': 'Manage team',
   'hr.manage': 'Staff, attendance and pay',
+  'affiliates.manage': 'Affiliates and their payouts',
 };
 
 const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
@@ -40,6 +41,7 @@ const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
   { title: 'Orders', keys: ['sales.read', 'sales.write'] },
   { title: 'Team', keys: ['users.manage'] },
   { title: 'People', keys: ['hr.manage'] },
+  { title: 'Affiliates', keys: ['affiliates.manage'] },
 ];
 
 const initials = (name: string) =>

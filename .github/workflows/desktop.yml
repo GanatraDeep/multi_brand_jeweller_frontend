@@ -30,7 +30,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @jeweller/desktop...
-      - run: pnpm --filter @jeweller/desktop setup
+      - run: pnpm --filter @jeweller/desktop run setup
       - name: Build${{ github.event_name == 'push' && ' and publish' || '' }}
         run: pnpm --filter @jeweller/desktop dist -- ${{ matrix.brand }} --win ${{ github.event_name == 'push' && '--publish' || '' }}
         env:

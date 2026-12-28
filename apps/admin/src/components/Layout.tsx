@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ALL, api } from '../lib/api';
 import { buildSidebar, type NavLinkNode, type NavSection, normalizeSidebar } from '../lib/nav';
 import { useSession } from '../lib/session';
-import { BrandMark, Credits, PRODUCT_NAME } from './Brand';
+import { BrandMark, PRODUCT_NAME } from './Brand';
 import { SidebarEditor } from './SidebarEditor';
 import { BrandDot, cx } from './ui';
 
@@ -178,7 +178,7 @@ function Sidebar({ onNavigate, onCustomize }: { onNavigate?: () => void; onCusto
           <p className="text-[10px] tracking-[0.2em] text-gold-300/80 uppercase">Jewellery suite</p>
         </div>
       </div>
-      <div className="-mx-1 flex-1 overflow-y-auto px-1 pb-4">
+      <div className="sidebar-scroll -mr-2.5 -ml-1 flex-1 overflow-y-auto pr-1.5 pb-4 pl-1">
         <SidebarNav sections={sections} onNavigate={onNavigate} />
       </div>
       <div className="space-y-3 pt-3">
@@ -207,7 +207,6 @@ function Sidebar({ onNavigate, onCustomize }: { onNavigate?: () => void; onCusto
             <span className="block truncate text-xs text-ink-400">{me.isSuperAdmin ? 'Super admin' : me.email}</span>
           </span>
         </NavLink>
-        <Credits className="px-3" />
       </div>
     </div>
   );

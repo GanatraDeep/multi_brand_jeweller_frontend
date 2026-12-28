@@ -26,5 +26,15 @@
     "appId": "com.brand4.desktop",
     "url": "https://brand4.example.com",
     "color": "#1f5a4a"
+  },
+  {
+    "slug": "ratnakosh-admin",
+    "kind": "admin",
+    "productName": "Ratnakosh",
+    "appId": "cloud.ratnakosh.admin",
+    "url": "https://admin.ratnakosh.cloud",
+    "apiUrl": "https://api.ratnakosh.cloud",
+    "updatesUrl": "https://admin.ratnakosh.cloud/desktop/",
+    "color": "#120f0c"
   }
 ]

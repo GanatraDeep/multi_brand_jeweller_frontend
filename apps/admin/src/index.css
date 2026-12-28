@@ -41,6 +41,28 @@ body {
   @apply bg-ivory font-sans text-ink-900;
 }
 
+/* Sidebar menu: a slim bar that belongs to the dark panel, with no track or arrows. */
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.22);
+}
+/* Firefox only: in Chrome and Edge these properties would switch the styles above off. */
+@supports not selector(::-webkit-scrollbar) {
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+  }
+}
+
 @layer components {
   .card {
     @apply rounded-2xl border border-ink-200/70 bg-white shadow-card;

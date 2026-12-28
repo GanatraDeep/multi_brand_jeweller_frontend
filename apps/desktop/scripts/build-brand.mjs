@@ -1,8 +1,9 @@
-// Builds the installer for one brand, or all of them:
+// Builds the installer for one brand, for all of them, or for the admin (ratnakosh-admin, not part of "all"):
 //   pnpm --filter @jeweller/desktop dist -- <slug|all> [--win|--mac|--linux] [--publish]
 // Names, app ids, addresses and colours come from brands.json; icons from build/<slug>/icon.png (512×512).
 // STORE_URL_<SLUG> (e.g. STORE_URL_YAMILUXE) replaces a brand's address, DESKTOP_VERSION the app version.
 // --publish uploads to GitHub Releases (needs GH_TOKEN); installed apps update themselves from there.
+// An entry with "updatesUrl" updates from that address instead, and its release is uploaded by its own workflow.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,7 @@ const args = process.argv.slice(2).filter((a) => a !== '--');
 const [slug] = args.filter((a) => !a.startsWith('--'));
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const brands = JSON.parse(readFileSync(join(root, 'brands.json'), 'utf8'));
-const chosen = slug === 'all' ? brands : brands.filter((b) => b.slug === slug);
+const chosen = slug === 'all' ? brands.filter((b) => b.kind !== 'admin') : brands.filter((b) => b.slug === slug);
 if (!chosen.length) {
   console.error(`Usage: build-brand.mjs <slug|all>. Known brands: ${brands.map((b) => b.slug).join(', ')}`);
   process.exit(1);
@@ -21,7 +22,7 @@ if (!chosen.length) {
 
 const platform = flags.has('--mac') ? Platform.MAC : flags.has('--linux') ? Platform.LINUX : Platform.WINDOWS;
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const version = process.env.DESKTOP_VERSION?.replace(/^desktop-v/, '') || pkg.version;
+const version = process.env.DESKTOP_VERSION?.replace(/^(admin-)?desktop-v/, '') || pkg.version;
 
 for (const brand of chosen) {
   const envKey = `STORE_URL_${brand.slug.toUpperCase().replaceAll('-', '_')}`;
@@ -40,7 +41,14 @@ for (const brand of chosen) {
       extraMetadata: {
         name: `${brand.slug}-desktop`,
         version,
-        brand: { slug: brand.slug, productName: brand.productName, appId: brand.appId, url },
+        brand: {
+          slug: brand.slug,
+          kind: brand.kind,
+          productName: brand.productName,
+          appId: brand.appId,
+          url,
+          apiUrl: brand.apiUrl,
+        },
       },
       icon: existsSync(icon) ? icon : undefined,
       win: { target: 'nsis' },
@@ -50,10 +58,12 @@ for (const brand of chosen) {
         createDesktopShortcut: true,
         shortcutName: brand.productName,
       },
-      mac: { target: 'dmg', category: 'public.app-category.shopping' },
+      mac: { target: 'dmg', category: `public.app-category.${brand.kind === 'admin' ? 'business' : 'shopping'}` },
       linux: { target: 'AppImage', category: 'Office' },
       // Each brand updates from its own channel file (<slug>.yml) in this repo's GitHub Releases.
-      publish: { provider: 'github', owner: 'GanatraDeep', repo: 'multi_brand_jeweller_frontend', channel: brand.slug },
+      publish: brand.updatesUrl
+        ? { provider: 'generic', url: brand.updatesUrl, channel: brand.slug }
+        : { provider: 'github', owner: 'GanatraDeep', repo: 'multi_brand_jeweller_frontend', channel: brand.slug },
     },
     publish: flags.has('--publish') ? 'always' : 'never',
   });

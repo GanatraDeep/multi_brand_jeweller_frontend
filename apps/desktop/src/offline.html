@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Offline</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex; align-items: center; justify-content: center; background: #faf8f5; color: #2a2622;
+        font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      }
+      main { max-width: 420px; padding: 32px; text-align: center; }
+      .brand { font: 28px Georgia, serif; margin-bottom: 24px; }
+      .icon { width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 50%; background: #f1ebe1; display: flex; align-items: center; justify-content: center; }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      p { margin: 0 0 20px; color: #6b6259; }
+      button { border: 0; border-radius: 999px; background: #2a2622; color: #fff; padding: 12px 28px; font-size: 15px; cursor: pointer; }
+      small { display: block; margin-top: 16px; color: #a39a90; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand" id="brand"></div>
+      <div class="icon">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8f6d31" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 20h.01"/><path d="M3 3l18 18"/></svg>
+      </div>
+      <h1>You're offline</h1>
+      <p>We can't reach the store right now. Check your internet connection. We'll try again on our own.</p>
+      <button id="retry" type="button">Try again</button>
+      <small id="status"></small>
+    </main>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const url = q.get('url');
+      document.getElementById('brand').textContent = q.get('name') || '';
+      document.title = q.get('name') || 'Offline';
+      const go = () => { if (url) location.href = url; };
+      document.getElementById('retry').addEventListener('click', go);
+      window.addEventListener('online', go);
+      let left = 15;
+      const status = document.getElementById('status');
+      setInterval(() => {
+        left -= 1;
+        if (left <= 0) go();
+        else status.textContent = 'Trying again in ' + left + 's';
+      }, 1000);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "@jeweller/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typed client for the central jewellery API, shared by admin, storefront and desktop",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

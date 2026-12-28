@@ -1,0 +1,47 @@
+name: Desktop apps
+
+# Push a tag like desktop-v1.2.0 to build the Windows installer of every brand and attach them to a GitHub
+# release. Installed apps find the new version there and update themselves.
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, e.g. 1.2.0 (builds only, does not publish)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.brand }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: [fezy-fashion, bhagvat-imitation, yamiluxe, brand-4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @jeweller/desktop...
+      - run: pnpm --filter @jeweller/desktop setup
+      - name: Build${{ github.event_name == 'push' && ' and publish' || '' }}
+        run: pnpm --filter @jeweller/desktop dist -- ${{ matrix.brand }} --win ${{ github.event_name == 'push' && '--publish' || '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DESKTOP_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+          # Set these repository variables to each brand's live website address.
+          STORE_URL_FEZY_FASHION: ${{ vars.STORE_URL_FEZY_FASHION }}
+          STORE_URL_BHAGVAT_IMITATION: ${{ vars.STORE_URL_BHAGVAT_IMITATION }}
+          STORE_URL_YAMILUXE: ${{ vars.STORE_URL_YAMILUXE }}
+          STORE_URL_BRAND_4: ${{ vars.STORE_URL_BRAND_4 }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.brand }}
+          path: apps/desktop/release/${{ matrix.brand }}/*.exe

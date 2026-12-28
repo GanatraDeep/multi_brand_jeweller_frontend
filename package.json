@@ -1,0 +1,29 @@
+{
+  "name": "multi-brand-jeweller-frontend",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome lint .",
+    "format": "biome format --write ."
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "@tailwindcss/oxide",
+      "sharp",
+      "@swc/core"
+    ]
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "turbo": "^2.11.17",
+    "typescript": "^7.1.2"
+  }
+}

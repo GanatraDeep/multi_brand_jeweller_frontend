@@ -3,19 +3,28 @@
     "slug": "fezy-fashion",
     "productName": "Fezy Fashion",
     "appId": "com.fezyfashion.desktop",
-    "url": "https://fezyfashion.example.com"
+    "url": "https://fezyfashion.example.com",
+    "color": "#7a1f3d"
   },
   {
     "slug": "bhagvat-imitation",
     "productName": "Bhagvat Imitation",
     "appId": "com.bhagvatimitation.desktop",
-    "url": "https://bhagvat.example.com"
+    "url": "https://bhagvat.example.com",
+    "color": "#8a5a14"
   },
   {
     "slug": "yamiluxe",
     "productName": "Yamiluxe",
     "appId": "com.yamiluxe.desktop",
-    "url": "https://yamiluxe.example.com"
+    "url": "https://yamiluxe.example.com",
+    "color": "#4a1022"
   },
-  { "slug": "brand-4", "productName": "Brand 4", "appId": "com.brand4.desktop", "url": "https://brand4.example.com" }
+  {
+    "slug": "brand-4",
+    "productName": "Brand 4",
+    "appId": "com.brand4.desktop",
+    "url": "https://brand4.example.com",
+    "color": "#1f5a4a"
+  }
 ]

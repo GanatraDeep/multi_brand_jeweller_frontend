@@ -18,6 +18,8 @@ const SIGNS_IN: Record<string, string> = {
   'affiliate/password': AFFILIATE_COOKIE,
 };
 const DAY = 24 * 3600;
+/** The brand's desktop app adds this to its user agent, so its orders count as app orders. */
+const DESKTOP_APP = /\bRatnakoshDesktop\//;
 
 async function proxy(request: Request, path: string[]) {
   const joined = path.join('/');
@@ -33,6 +35,7 @@ async function proxy(request: Request, path: string[]) {
       ...(await brandHeaders()),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(ref ? { 'X-Affiliate-Ref': ref } : {}),
+      ...(DESKTOP_APP.test(request.headers.get('user-agent') ?? '') ? { 'X-Sale-Channel': 'desktop-app' } : {}),
       ...(body ? { 'Content-Type': 'application/json' } : {}),
       Accept: 'application/json',
     },

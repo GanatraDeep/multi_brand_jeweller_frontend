@@ -17,6 +17,7 @@ import { BackupPage } from './pages/BackupPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ImportProductsPage } from './pages/ImportProductsPage';
+import { CartsPage } from './pages/CartsPage';
 import { BulkUpdateProductsPage } from './pages/BulkUpdateProductsPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LabelsPage } from './pages/LabelsPage';
@@ -78,6 +79,7 @@ export function App() {
         <Route path="orders" element={<OrdersPage />} />
         <Route path="shipping" element={<ShippingPage />} />
         <Route path="customers" element={<CustomersPage />} />
+        <Route path="carts" element={<CartsPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/new" element={<NewProductPage />} />
         <Route path="products/import" element={<ImportProductsPage />} />

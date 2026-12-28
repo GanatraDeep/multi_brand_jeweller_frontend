@@ -19,7 +19,8 @@ export function CustomersPage() {
   const { scope, scopedCompany } = useSession();
   const [search, setSearch] = useState('');
   const [owing, setOwing] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Other pages link to one customer with ?open=<id>.
+  const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('open'));
   const customers = useQuery({
     queryKey: ['customers', scope, search, owing],
     queryFn: () => api.customers.list({ search: search || undefined, owing: owing || undefined, pageSize: 200 }),

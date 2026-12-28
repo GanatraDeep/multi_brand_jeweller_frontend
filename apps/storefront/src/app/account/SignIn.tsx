@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { SIGNED_IN_EVENT } from '@/components/bag/BagProvider';
 import { storeFetch } from '@/lib/storeClient';
 
 const field =
@@ -41,6 +42,7 @@ export function SignIn({ next }: { next: string }) {
         else
           void run(async () => {
             await storeFetch('account/verify', { body: { email, code } });
+            window.dispatchEvent(new Event(SIGNED_IN_EVENT));
             router.push(next);
             router.refresh();
           });

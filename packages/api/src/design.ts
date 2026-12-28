@@ -347,6 +347,8 @@ export interface CheckoutInput {
   contact: { name: string; email: string; phone: string };
   address: CheckoutAddress;
   note?: string;
+  /** The saved cart this order comes from. */
+  cartToken?: string;
 }
 
 export interface StoreOrder {

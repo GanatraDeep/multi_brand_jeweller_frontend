@@ -1490,3 +1490,66 @@ export interface BackupOverview {
   wipe: { phrase: string; delaySeconds: number; codeSentTo: string | null };
   restorePhrase: string;
 }
+
+export type CartState = 'active' | 'abandoned' | 'ordered';
+
+export interface CartRow {
+  id: string;
+  state: CartState;
+  storefront: { id: string; name: string };
+  customer: { id: string; name: string; email: string | null; phone: string | null } | null;
+  sale: { id: string; number: string } | null;
+  itemCount: number;
+  lines: number;
+  value: number;
+  code: string | null;
+  createdAt: string;
+  lastActivityAt: string;
+  orderedAt: string | null;
+  preview: { sku: string; name: string; imageUrl: string | null }[];
+}
+
+export interface CartList {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: CartRow[];
+}
+
+export interface CartDetail extends Omit<CartRow, 'sale' | 'lines' | 'preview'> {
+  sale: { id: string; number: string; total: number; status: string } | null;
+  items: {
+    sku: string;
+    productId: string;
+    name: string;
+    variant: string;
+    imageUrl: string | null;
+    quantity: number;
+    unitPrice: number;
+    /** Null when stock is not tracked. */
+    stock: number | null;
+    addedAt: string;
+  }[];
+}
+
+export interface CartInsights {
+  days: number;
+  hours: number;
+  active: { count: number; value: number };
+  abandoned: { count: number; value: number };
+  ordered: { count: number; value: number };
+  /** Percent of carts in the period that became orders. */
+  conversion: number;
+  products: {
+    id: string;
+    sku: string;
+    name: string;
+    imageUrl: string | null;
+    carts: number;
+    ordered: number;
+    abandoned: number;
+    quantity: number;
+    value: number;
+    conversion: number;
+  }[];
+}

@@ -98,6 +98,10 @@ import type {
   RoleInput,
   ProductImportPreview,
   ImportJob,
+  CartDetail,
+  CartInsights,
+  CartList,
+  CartState,
   CatalogueSettings,
   LabelItemsQuery,
   LabelItemsResult,
@@ -557,6 +561,21 @@ export function createApiClient(opts: ClientOptions) {
       },
       /** The server downloads a public image link and stores it as compressed WebP. */
       importUrl: (url: string) => request<StoredImage>('POST', '/admin/media/import', { url }),
+    },
+    carts: {
+      list: (
+        q: {
+          storefrontId?: string;
+          state?: CartState;
+          hours?: number;
+          search?: string;
+          page?: number;
+          pageSize?: number;
+        } = {},
+      ) => request<CartList>('GET', '/admin/carts', undefined, q),
+      get: (id: string, hours?: number) => request<CartDetail>('GET', `/admin/carts/${id}`, undefined, { hours }),
+      insights: (q: { storefrontId?: string; hours?: number; days?: number } = {}) =>
+        request<CartInsights>('GET', '/admin/carts/insights', undefined, q),
     },
     customers: {
       list: (q: { search?: string; owing?: boolean; page?: number; pageSize?: number } = {}) =>

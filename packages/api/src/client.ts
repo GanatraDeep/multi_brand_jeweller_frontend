@@ -88,6 +88,10 @@ import type {
   SkuReport,
   StaffReport,
   DuesReport,
+  ReminderChannel,
+  ReminderLogEntry,
+  ReminderResult,
+  ReminderSettings,
   DuesSide,
   BackupInfo,
   BackupJob,
@@ -379,6 +383,14 @@ export function createApiClient(opts: ClientOptions) {
         report: 'daily' | 'stock' | 'non-moving' | 'categories' | 'sku' | 'staff' | `dues/${DuesSide}`,
         q: Record<string, string | undefined>,
       ) => download(`/admin/reports/${report}`, { ...q, format: 'xlsx' }),
+    },
+    /** Payment reminders to customers who owe money, by hand or on a schedule. */
+    reminders: {
+      settings: () => request<ReminderSettings>('GET', '/admin/reminders/settings'),
+      saveSettings: (body: ReminderSettings) => request<ReminderSettings>('PUT', '/admin/reminders/settings', body),
+      send: (body: { customerIds: string[]; channels: ReminderChannel[]; message?: string }) =>
+        request<ReminderResult[]>('POST', '/admin/reminders/send', body),
+      log: (customerId?: string) => request<ReminderLogEntry[]>('GET', '/admin/reminders', undefined, { customerId }),
     },
     /** Super admin only. Jobs run on the server; follow them with progress. */
     backups: {

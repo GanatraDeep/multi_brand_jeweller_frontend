@@ -1443,7 +1443,52 @@ export interface DuesReport {
     /** Due per age band, in the order of `bands`. */
     bands: number[];
     bills: DueBill[];
+    /** Customers only: the last payment reminder that went out, and how many have. */
+    lastRemindedAt?: string | null;
+    reminders?: number;
   }[];
+}
+
+export type ReminderChannel = 'EMAIL' | 'WHATSAPP';
+
+export interface ReminderSettings {
+  /** {name}, {brand}, {due}, {count} and {bills} are filled in. */
+  message: string;
+  auto: {
+    enabled: boolean;
+    /** Remind the same customer again after this many days at the earliest. */
+    everyDays: number;
+    /** Only bills at least this many days old count. */
+    minDays: number;
+    minAmount: number;
+    channels: ReminderChannel[];
+  };
+}
+
+export interface ReminderResult {
+  customerId: string;
+  name: string;
+  due: number;
+  channels: {
+    channel: ReminderChannel;
+    status: 'SENT' | 'QUEUED' | 'FAILED' | 'SKIPPED';
+    note?: string;
+    to?: string;
+  }[];
+}
+
+export interface ReminderLogEntry {
+  id: string;
+  customerId: string;
+  customer: { id: string; name: string };
+  channel: ReminderChannel;
+  amount: number;
+  billCount: number;
+  auto: boolean;
+  status: 'SENT' | 'QUEUED' | 'FAILED';
+  error: string | null;
+  sentTo: string | null;
+  createdAt: string;
 }
 
 export interface BackupInfo {

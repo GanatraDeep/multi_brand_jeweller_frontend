@@ -1,11 +1,12 @@
 import { type DuesReport as DuesData, type DuesSide, formatInr } from '@jeweller/api';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, HandCoins, Phone, Search } from 'lucide-react';
+import { BellRing, ChevronDown, HandCoins, Phone, Search } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../lib/api';
 import { formatDate, paymentTone, titleCase } from '../lib/format';
 import { useSession } from '../lib/session';
+import { RemindDrawer, ReminderSettingsDrawer, remindedLabel } from './PaymentReminders';
 import { Badge, Card, cx, EmptyState, ErrorText, Segmented, Skeleton } from './ui';
 
 export interface DuesQuery {
@@ -143,12 +144,62 @@ function Ageing({ r }: { r: DuesData }) {
 function Parties({ r }: { r: DuesData }) {
   const [open, setOpen] = useState<string | null>(null);
   const customers = r.side === 'customers';
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [remind, setRemind] = useState<DuesData['items'] | null>(null);
+  const [schedule, setSchedule] = useState(false);
+  const pickable = customers ? r.items.filter((p) => p.id) : [];
+  const chosen = pickable.filter((p) => picked.has(p.id as string));
+  const allPicked = pickable.length > 0 && chosen.length === pickable.length;
+  const flip = (id: string) =>
+    setPicked((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   return (
     <Card className="p-0 sm:p-0">
+      {customers && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-ink-100 px-4 py-3">
+          {chosen.length ? (
+            <>
+              <span className="text-sm font-medium text-ink-900">
+                {chosen.length} selected · {formatInr(chosen.reduce((t, p) => t + p.due, 0))}
+              </span>
+              <button type="button" className="btn-ghost h-8 px-2 text-xs" onClick={() => setPicked(new Set())}>
+                Clear
+              </button>
+              <button type="button" className="btn-primary ml-auto h-9" onClick={() => setRemind(chosen)}>
+                <BellRing className="size-4" /> Send reminder
+              </button>
+            </>
+          ) : (
+            <p className="text-sm text-ink-500">Select customers to remind them by email or WhatsApp.</p>
+          )}
+          <button
+            type="button"
+            className={cx('btn-secondary h-9', !chosen.length && 'ml-auto')}
+            onClick={() => setSchedule(true)}
+          >
+            Reminder schedule
+          </button>
+        </div>
+      )}
       <div className="table-wrap px-2 pb-2">
         <table className="table">
           <thead>
             <tr>
+              {customers && (
+                <th className="w-10">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-gold-500"
+                    aria-label="Select all customers"
+                    checked={allPicked}
+                    onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((p) => p.id as string)))}
+                  />
+                </th>
+              )}
               <th>{customers ? 'Customer' : 'Supplier'}</th>
               <th className="text-right">Oldest</th>
               {r.bands.map((b) => (
@@ -157,7 +208,7 @@ function Parties({ r }: { r: DuesData }) {
                 </th>
               ))}
               <th className="text-right">Total due</th>
-              <th className="w-10" />
+              <th className={customers ? 'w-20' : 'w-10'} />
             </tr>
           </thead>
           <tbody>
@@ -168,6 +219,20 @@ function Parties({ r }: { r: DuesData }) {
               return (
                 <Fragment key={key}>
                   <tr className="clickable" onClick={toggle}>
+                    {customers && (
+                      <td>
+                        {p.id && (
+                          <input
+                            onClick={(e) => e.stopPropagation()}
+                            type="checkbox"
+                            className="size-4 accent-gold-500"
+                            aria-label={`Select ${p.name}`}
+                            checked={picked.has(p.id)}
+                            onChange={() => flip(p.id as string)}
+                          />
+                        )}
+                      </td>
+                    )}
                     <td>
                       <p className="font-medium text-ink-950">{p.name}</p>
                       <p className="flex items-center gap-1.5 text-xs text-ink-400">
@@ -182,6 +247,11 @@ function Parties({ r }: { r: DuesData }) {
                         )}
                         {p.phone && '·'} {p.bills.length} {p.bills.length === 1 ? 'bill' : 'bills'}
                       </p>
+                      {p.lastRemindedAt && (
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-gold-700">
+                          <BellRing className="size-3" /> {remindedLabel(p.lastRemindedAt)}
+                        </p>
+                      )}
                     </td>
                     <td className="text-right">
                       <Badge tone={ageTone(p.oldestDays)}>
@@ -198,23 +268,39 @@ function Parties({ r }: { r: DuesData }) {
                     ))}
                     <td className="text-right font-semibold text-ink-950 tabular-nums">{formatInr(p.due)}</td>
                     <td>
-                      <button
-                        type="button"
-                        aria-expanded={expanded}
-                        aria-label={`Bills of ${p.name}`}
-                        className="flex size-8 items-center justify-center rounded-lg text-ink-400 hover:bg-ink-100"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggle();
-                        }}
-                      >
-                        <ChevronDown className={cx('size-4 transition', expanded && 'rotate-180')} />
-                      </button>
+                      <div className="flex items-center justify-end gap-1">
+                        {customers && p.id && (
+                          <button
+                            type="button"
+                            aria-label={`Remind ${p.name}`}
+                            title="Send a payment reminder"
+                            className="flex size-8 items-center justify-center rounded-lg text-ink-400 hover:bg-gold-50 hover:text-gold-700"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRemind([p]);
+                            }}
+                          >
+                            <BellRing className="size-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-label={`Bills of ${p.name}`}
+                          className="flex size-8 items-center justify-center rounded-lg text-ink-400 hover:bg-ink-100"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggle();
+                          }}
+                        >
+                          <ChevronDown className={cx('size-4 transition', expanded && 'rotate-180')} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   {expanded && (
                     <tr>
-                      <td colSpan={r.bands.length + 4} className="bg-ivory p-0">
+                      <td colSpan={r.bands.length + (customers ? 5 : 4)} className="bg-ivory p-0">
                         <ul className="divide-y divide-ink-100 px-3 py-1">
                           {p.bills.map((b) => (
                             <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
@@ -248,6 +334,15 @@ function Parties({ r }: { r: DuesData }) {
       <p className="border-t border-ink-100 px-4 py-3 text-xs text-ink-400">
         As of {formatDate(r.asOf)}. Days count from the bill date. Cancelled orders are left out.
       </p>
+      <RemindDrawer
+        customers={remind}
+        onClose={() => setRemind(null)}
+        onSent={() => {
+          setRemind(null);
+          setPicked(new Set());
+        }}
+      />
+      <ReminderSettingsDrawer open={schedule} onClose={() => setSchedule(false)} />
     </Card>
   );
 }

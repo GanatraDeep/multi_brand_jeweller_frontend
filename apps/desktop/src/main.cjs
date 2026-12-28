@@ -1,12 +1,18 @@
-// Desktop app for one brand (PRD §46). It shows the brand's live storefront, so every website feature is in the
-// app with no code of its own. The brand is baked in at build time (package.json "brand", set by
-// scripts/build-brand.mjs); STORE_URL overrides the address for development.
-const { app, BrowserWindow, clipboard, dialog, Menu, shell } = require('electron');
+// Desktop app for one brand (PRD §46), or for the Ratnakosh admin. It shows the live website, so every website
+// feature is in the app with no code of its own. The brand is baked in at build time (package.json "brand", set by
+// scripts/build-brand.mjs). For development, BRAND picks an entry of brands.json and STORE_URL overrides the address.
+const { app, BrowserWindow, clipboard, dialog, Menu, session, shell } = require('electron');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const pkg = require('../package.json');
 
-const brand = pkg.brand ?? { slug: 'dev', productName: 'Store', url: 'http://localhost:3001' };
+const brand = pkg.brand ??
+  (process.env.BRAND && require('../brands.json').find((b) => b.slug === process.env.BRAND)) ?? {
+    slug: 'dev',
+    productName: 'Store',
+    url: 'http://localhost:3001',
+  };
+const isAdmin = brand.kind === 'admin';
 const storeUrl = process.env.STORE_URL || brand.url;
 const storeOrigin = new URL(storeUrl).origin;
 /** Payment pages that must open inside the app so the order can be paid and confirmed. */
@@ -22,6 +28,14 @@ const ownPage = (url) => {
 const paymentPage = (url) => {
   try {
     return PAYMENT_HOSTS.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+/** Links to the admin's API are files (a backup, for example): save them without leaving the page. */
+const apiFile = (url) => {
+  try {
+    return Boolean(brand.apiUrl) && new URL(url).origin === new URL(brand.apiUrl).origin;
   } catch {
     return false;
   }
@@ -48,9 +62,13 @@ function saveState(win) {
 
 // ── Offline screen ──
 const offlinePage = (reason) =>
-  `file://${join(__dirname, 'offline.html')}?${new URLSearchParams({ url: storeUrl, name: brand.productName, reason })}`;
+  `file://${join(__dirname, 'offline.html')}?${new URLSearchParams({ url: storeUrl, name: brand.productName, kind: brand.kind ?? 'store', reason })}`;
 
 let main = null;
+/** The window in front: the admin opens print pages in windows of their own. */
+const current = () => BrowserWindow.getFocusedWindow() ?? main;
+
+const webPreferences = { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true };
 
 function createWindow() {
   const state = readState();
@@ -62,29 +80,45 @@ function createWindow() {
     backgroundColor: '#ffffff',
     show: false,
     autoHideMenuBar: process.platform !== 'darwin',
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
+    webPreferences,
   });
   if (state.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
   for (const e of ['resize', 'move', 'close']) win.on(e, () => saveState(win));
+  setUpPage(win);
+  void win.loadURL(storeUrl);
+  return win;
+}
 
+/** Links, offline screen and right-click menu, for the main window and the windows it opens. */
+function setUpPage(win) {
   // The website sees the app, so its orders are counted as app orders.
   win.webContents.setUserAgent(
     `${win.webContents.getUserAgent()} RatnakoshDesktop/${app.getVersion()} (${brand.slug})`,
   );
 
-  // New windows: payment pages stay in the app, the brand's own pages open in this window, the rest in the browser.
+  // New windows: payment pages stay in the app and the rest open in the browser. The brand's own pages open in this
+  // window, but the admin's (salary slips, invoices) get a second window so the work behind them stays open.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (paymentPage(url))
       return { action: 'allow', overrideBrowserWindowOptions: { width: 480, height: 720, parent: win, modal: false } };
+    if (ownPage(url) && isAdmin)
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { width: 1100, height: 820, autoHideMenuBar: true, webPreferences },
+      };
     if (ownPage(url)) void win.loadURL(url);
     else openOutside(url);
     return { action: 'deny' };
   });
+  win.webContents.on('did-create-window', (child, { url }) => {
+    if (ownPage(url)) setUpPage(child);
+  });
   win.webContents.on('will-navigate', (event, url) => {
     if (ownPage(url) || paymentPage(url)) return;
     event.preventDefault();
-    openOutside(url);
+    if (apiFile(url)) win.webContents.downloadURL(url);
+    else openOutside(url);
   });
 
   // No internet, or the store is down: show a friendly screen that retries by itself.
@@ -110,16 +144,33 @@ function createWindow() {
     );
     Menu.buildFromTemplate(items).popup({ window: win });
   });
+}
 
-  // Downloads (catalogue PDFs, invoices): ask where to save, then show the file.
-  win.webContents.session.on('will-download', (_e, item) => {
+/** Downloads (catalogue PDFs, invoices, Excel files): ask where to save, then show the file. */
+function showDownloads() {
+  session.defaultSession.on('will-download', (_e, item) => {
     item.once('done', (_d, state) => {
       if (state === 'completed') shell.showItemInFolder(item.getSavePath());
     });
   });
+}
 
-  void win.loadURL(storeUrl);
-  return win;
+/** Saves the page as it would print, on the paper size the page asks for (A4, thermal roll, label). */
+async function savePdf() {
+  const win = current();
+  if (!win) return;
+  try {
+    const name = win.webContents.getTitle().replace(/[\\/:*?"<>|]+/g, '-') || brand.productName;
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      defaultPath: join(app.getPath('documents'), `${name}.pdf`),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+    if (canceled || !filePath) return;
+    writeFileSync(filePath, await win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true }));
+    shell.showItemInFolder(filePath);
+  } catch (e) {
+    dialog.showErrorBox('The PDF was not saved', e.message);
+  }
 }
 
 function buildMenu() {
@@ -130,7 +181,8 @@ function buildMenu() {
       label: 'File',
       submenu: [
         { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: home },
-        { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => main?.webContents.print() },
+        { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => current()?.webContents.print() },
+        ...(isAdmin ? [{ label: 'Save as PDF…', accelerator: 'CmdOrCtrl+Shift+S', click: savePdf }] : []),
         { type: 'separator' },
         process.platform === 'darwin' ? { role: 'close' } : { role: 'quit' },
       ],
@@ -139,8 +191,12 @@ function buildMenu() {
     {
       label: 'View',
       submenu: [
-        { label: 'Back', accelerator: 'Alt+Left', click: () => main?.webContents.navigationHistory.goBack() },
-        { label: 'Forward', accelerator: 'Alt+Right', click: () => main?.webContents.navigationHistory.goForward() },
+        { label: 'Back', accelerator: 'Alt+Left', click: () => current()?.webContents.navigationHistory.goBack() },
+        {
+          label: 'Forward',
+          accelerator: 'Alt+Right',
+          click: () => current()?.webContents.navigationHistory.goForward(),
+        },
         { role: 'reload' },
         { type: 'separator' },
         { role: 'zoomIn' },
@@ -175,7 +231,7 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-/** Installed apps update themselves from GitHub Releases; each brand has its own update channel. */
+/** Installed apps update themselves; each brand, and the admin, has its own update channel. */
 function checkForUpdates() {
   if (!app.isPackaged || process.env.NO_UPDATES) return;
   try {
@@ -198,6 +254,7 @@ if (!app.requestSingleInstanceLock()) {
   app.setAppUserModelId(brand.appId ?? `com.ratnakosh.${brand.slug}`);
   app.whenReady().then(() => {
     buildMenu();
+    showDownloads();
     main = createWindow();
     main.on('closed', () => {
       main = null;

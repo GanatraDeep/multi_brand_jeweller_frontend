@@ -1,0 +1,85 @@
+name: Admin desktop app
+
+# Builds the Windows installer of the Ratnakosh admin. A tag like admin-desktop-v1.2.0, or a manual run with
+# "Publish" ticked, puts it in the `admin-desktop` release, where installed apps find it and update themselves.
+# Pull requests that touch the app build and start it on Windows, without publishing.
+on:
+  push:
+    tags: ['admin-desktop-v*']
+  pull_request:
+    paths: ['apps/desktop/**', '.github/workflows/desktop-admin.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, e.g. 1.2.0
+        required: true
+      publish:
+        description: Publish it to everyone who has the app
+        type: boolean
+        default: false
+
+concurrency:
+  group: desktop-admin-${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @jeweller/desktop...
+      - run: pnpm --filter @jeweller/desktop run setup
+      - name: Build
+        run: pnpm --filter @jeweller/desktop dist -- ratnakosh-admin --win
+        env:
+          DESKTOP_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version || '0.1.0' }}
+      - name: Install it and check that the admin opens
+        shell: pwsh
+        env:
+          NO_UPDATES: '1'
+        run: |
+          $setup = Get-Item apps/desktop/release/ratnakosh-admin/ratnakosh-admin-setup-*.exe
+          Start-Process $setup -ArgumentList '/S', '/currentuser' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter ratnakosh-admin.exe | Select-Object -First 1
+          if (-not $exe) { throw 'The installer did not install the app' }
+          Start-Process $exe.FullName
+          $title = ''
+          foreach ($i in 1..30) {
+            Start-Sleep 2
+            $title = (Get-Process ratnakosh-admin -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | Select-Object -First 1).MainWindowTitle
+            if ($title -like 'Ratnakosh*jewellery suite') { break }
+          }
+          Write-Host "Window title: $title"
+          Stop-Process -Name ratnakosh-admin -ErrorAction SilentlyContinue
+          if ($title -notlike 'Ratnakosh*jewellery suite') { throw 'The app did not open the admin' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ratnakosh-admin
+          path: |
+            apps/desktop/release/ratnakosh-admin/*.exe
+            apps/desktop/release/ratnakosh-admin/*.blockmap
+            apps/desktop/release/ratnakosh-admin/ratnakosh-admin.yml
+          if-no-files-found: error
+      - name: Publish
+        if: github.event_name == 'push' || inputs.publish
+        shell: bash
+        working-directory: apps/desktop/release/ratnakosh-admin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Never marked "latest": the brand apps look for their updates in the latest release.
+          gh release view admin-desktop > /dev/null 2>&1 ||
+            gh release create admin-desktop --latest=false --target "$GITHUB_SHA" --title "Ratnakosh for Windows" \
+              --notes "Installer and updates of the Ratnakosh admin app. Every version is added here."
+          cp ratnakosh-admin-setup-*.exe ratnakosh-setup.exe
+          gh release upload admin-desktop --clobber ratnakosh-admin-setup-*.exe ratnakosh-admin-setup-*.blockmap ratnakosh-setup.exe
+          # The version file goes last, so apps only hear of a version once its installer is there.
+          gh release upload admin-desktop --clobber ratnakosh-admin.yml

@@ -626,6 +626,8 @@ export function createApiClient(opts: ClientOptions) {
         request<PurchaseDetail>('POST', '/admin/purchases', body, undefined, body.companyId ?? null),
     },
     sales: {
+      /** The order as Excel: customer and order details, and every item with its photo. */
+      xlsx: (id: string) => download(`/admin/sales/${id}/xlsx`),
       list: (
         q: {
           status?: SaleStatus;

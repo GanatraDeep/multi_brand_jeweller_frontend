@@ -130,6 +130,44 @@ export function CheckoutTab({ storefront, canEdit }: { storefront: Storefront; c
         </div>
       </Card>
 
+      <Card title="Cancellations">
+        <div className="space-y-4">
+          <Switch
+            label="Shoppers can cancel their own order"
+            hint="A Cancel order button on the order page, with a reason. The stock goes back and you see the reason on the order."
+            checked={d.selfCancel.enabled}
+            onChange={(enabled) => set({ selfCancel: { ...d.selfCancel, enabled } })}
+          />
+          {d.selfCancel.enabled && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Allowed until the order is">
+                <select
+                  className="input"
+                  value={d.selfCancel.until}
+                  onChange={(e) =>
+                    set({
+                      selfCancel: { ...d.selfCancel, until: e.target.value as CheckoutSettings['selfCancel']['until'] },
+                    })
+                  }
+                >
+                  <option value="CREATED">Placed (before you start processing)</option>
+                  <option value="PROCESSING">Processing</option>
+                  <option value="VERIFIED">Verified (before packing)</option>
+                </select>
+              </Field>
+              <div className="pt-6">
+                <Switch
+                  label="Also paid orders"
+                  hint="You refund the payment by hand"
+                  checked={d.selfCancel.paid}
+                  onChange={(paid) => set({ selfCancel: { ...d.selfCancel, paid } })}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
+
       <Card title="Delivery">
         <div className="flex items-start gap-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold-50 text-gold-700">

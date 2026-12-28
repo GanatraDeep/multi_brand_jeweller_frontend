@@ -323,6 +323,8 @@ export interface CheckoutSettings {
   bank: { enabled: boolean; details: string };
   razorpay: { enabled: boolean; keyId: string; keySecretSet: boolean; webhookSecretSet: boolean };
   orderNote: string;
+  /** Shoppers cancel their own order from the order page until it reaches `until`. */
+  selfCancel: { enabled: boolean; until: 'CREATED' | 'PROCESSING' | 'VERIFIED'; paid: boolean };
 }
 
 export type CheckoutSettingsInput = Omit<CheckoutSettings, 'razorpay'> & {
@@ -381,6 +383,9 @@ export interface StoreOrder {
   };
   orderNote: string;
   shippingNote: string;
+  /** The shopper may still cancel this order themselves. */
+  canCancel?: boolean;
+  cancelReason?: string | null;
 }
 
 export interface PlacedOrder {

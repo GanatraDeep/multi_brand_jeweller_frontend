@@ -6,7 +6,7 @@ import { apiUrl, brandHeaders, CUSTOMER_COOKIE } from '@/lib/store';
  * The browser's door to the store API: the bag, checkout, orders and sign-in. It adds the brand
  * and the customer's sign-in (kept in an httpOnly cookie) and passes only these paths through.
  */
-const ALLOWED = /^(cart|cart\/quote|checkout|orders\/[\w-]+(\/razorpay)?|account(\/code|\/verify)?)$/;
+const ALLOWED = /^(cart|cart\/quote|checkout|orders\/[\w-]+(\/razorpay|\/cancel)?|account(\/code|\/verify)?)$/;
 
 async function proxy(request: Request, path: string[]) {
   const joined = path.join('/');

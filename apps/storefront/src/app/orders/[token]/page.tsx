@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { CopyCode } from '@/components/CopyCode';
 import { getStoreApi, getStoreConfig } from '@/lib/store';
 import { inr } from '@/lib/storeClient';
+import { CancelOrder } from './CancelOrder';
 import { ClearBag } from './ClearBag';
 import { PayNow } from './PayNow';
 
@@ -64,6 +65,7 @@ export default async function OrderPage({
         Placed {when(order.placedAt)}
         {order.contact?.email && ` · We have emailed the details to ${order.contact.email}`}
       </p>
+      {cancelled && order.cancelReason && <p className="mt-2 opacity-70">Reason: {order.cancelReason}</p>}
 
       {!cancelled && (
         <ol className="mt-10 grid grid-cols-5 gap-2">
@@ -228,7 +230,8 @@ export default async function OrderPage({
               {[order.orderNote, order.shippingNote].filter(Boolean).join(' ')}
             </p>
           )}
-          <Link href="/shop" className="inline-block underline opacity-70">
+          {order.canCancel && <CancelOrder token={order.token} paid={order.amountPaid > 0} />}
+          <Link href="/shop" className="block underline opacity-70">
             Continue shopping
           </Link>
         </aside>

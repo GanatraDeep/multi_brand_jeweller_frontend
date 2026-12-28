@@ -4,7 +4,7 @@ import { Plus, X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '../lib/api';
-import { Drawer, ErrorText, Field, Segmented, Spinner } from './ui';
+import { Drawer, ErrorText, Field, Segmented, Spinner, Toggle } from './ui';
 
 type Form = Record<
   | 'legalName'
@@ -21,6 +21,7 @@ type Form = Record<
   string
 > & {
   scheme: TaxConfig['scheme'];
+  autoEmail: boolean;
   registrationLabel: string;
   documentTitle: string;
   components: { name: string; rate: string }[];
@@ -45,6 +46,7 @@ const toForm = (c: Company): Form => ({
   invoiceTerms: c.invoiceTerms ?? '',
   gstRate: String(Number(c.gstRate)),
   scheme: c.taxConfig?.scheme ?? 'GST',
+  autoEmail: c.invoiceAutoEmail ?? false,
   registrationLabel: c.taxConfig?.registrationLabel ?? '',
   documentTitle: c.taxConfig?.documentTitle ?? '',
   components: (c.taxConfig?.components ?? []).map((x) => ({ name: x.name, rate: String(x.rate) })),
@@ -60,7 +62,7 @@ export function CompanyBillingDrawer({ open, onClose }: { open: boolean; onClose
   useEffect(() => {
     if (company) setForm(toForm(company));
   }, [company]);
-  const set = (k: Exclude<keyof Form, 'scheme' | 'components'>) => (e: { target: { value: string } }) =>
+  const set = (k: Exclude<keyof Form, 'scheme' | 'components' | 'autoEmail'>) => (e: { target: { value: string } }) =>
     setForm((f) => (f ? { ...f, [k]: e.target.value } : f));
 
   const save = useMutation({
@@ -78,6 +80,7 @@ export function CompanyBillingDrawer({ open, onClose }: { open: boolean; onClose
         hsnCode: f.hsnCode.trim() || '7117',
         bankDetails: orNull(f.bankDetails),
         invoiceTerms: orNull(f.invoiceTerms),
+        invoiceAutoEmail: f.autoEmail,
         gstRate: Number(f.gstRate || 0),
         taxConfig: {
           scheme: f.scheme,
@@ -309,6 +312,14 @@ export function CompanyBillingDrawer({ open, onClose }: { open: boolean; onClose
               placeholder="Goods once sold will not be taken back. Subject to Rajkot jurisdiction."
             />
           </Field>
+          <div className="rounded-xl bg-white p-4 ring-1 ring-ink-100 sm:col-span-2">
+            <Toggle
+              checked={form.autoEmail}
+              onChange={(autoEmail) => setForm({ ...form, autoEmail })}
+              label="Email every invoice to the customer automatically"
+              hint="Sent as soon as the invoice is raised, from the Invoices mailbox, with an Excel of the order: customer details and every item with its photo. Customers without an email are skipped."
+            />
+          </div>
           <div className="sm:col-span-2">
             <ErrorText error={save.error} />
           </div>

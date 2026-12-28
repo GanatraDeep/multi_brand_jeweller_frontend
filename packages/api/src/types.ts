@@ -75,6 +75,8 @@ export interface Company {
   hsnCode: string;
   bankDetails: string | null;
   invoiceTerms: string | null;
+  /** Email each new invoice to the customer straight away. */
+  invoiceAutoEmail?: boolean;
   taxConfig: Partial<TaxConfig>;
   storefronts: { id: string; name: string; slug: string }[];
 }
@@ -144,6 +146,7 @@ export type CompanyBillingInput = { taxConfig?: TaxConfig } & Partial<
     | 'hsnCode'
     | 'bankDetails'
     | 'invoiceTerms'
+    | 'invoiceAutoEmail'
   >
 > & { gstRate?: number };
 

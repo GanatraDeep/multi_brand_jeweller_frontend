@@ -1,6 +1,17 @@
 import { formatInr, type PaymentInput, type SaleDetail, type SaleStatus, type SourceGroup } from '@jeweller/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FileText, Pencil, Plus, Printer, Search, ShoppingBag, Truck, XCircle } from 'lucide-react';
+import {
+  Check,
+  FileSpreadsheet,
+  FileText,
+  Pencil,
+  Plus,
+  Printer,
+  Search,
+  ShoppingBag,
+  Truck,
+  XCircle,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -11,6 +22,7 @@ import { NewOrderDrawer } from '../components/orders/NewOrderDrawer';
 import { ShipmentForm } from '../components/orders/ShipmentForm';
 import { SourceSummary } from '../components/orders/SourceSummary';
 import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
+import { saveBlob } from '../components/SheetImport';
 import {
   Badge,
   BrandDot,
@@ -684,6 +696,31 @@ function discountRows(s: SaleDetail) {
   return rows;
 }
 
+/** Downloads the order as Excel, with the customer's details and a photo of every item. */
+function OrderExcel({ sale }: { sale: SaleDetail }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn-ghost h-9 px-2.5 text-ink-600"
+      disabled={busy}
+      title="Excel with customer details and item photos"
+      onClick={async () => {
+        setBusy(true);
+        try {
+          saveBlob(await api.sales.xlsx(sale.id), `Order-${sale.number}.xlsx`);
+        } catch (e) {
+          toast.error('Could not make the Excel', { description: (e as Error).message });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? <Spinner /> : <FileSpreadsheet className="size-4" />} Order Excel
+    </button>
+  );
+}
+
 /** Shows the order's invoice, or raises one with the customer's state and GSTIN. */
 function InvoicePanel({ sale, onDone }: { sale: SaleDetail; onDone: () => void }) {
   const navigate = useNavigate();
@@ -723,6 +760,7 @@ function InvoicePanel({ sale, onDone }: { sale: SaleDetail; onDone: () => void }
         <span className="flex-1 text-emerald-900">
           Invoice <span className="font-medium">{sale.invoice.number}</span>
         </span>
+        <OrderExcel sale={sale} />
         <Link to={`/invoices/${sale.invoice.id}`} className="font-medium text-emerald-800 hover:underline">
           Open invoice
         </Link>
@@ -733,6 +771,7 @@ function InvoicePanel({ sale, onDone }: { sale: SaleDetail; onDone: () => void }
       <div className="flex items-center gap-3">
         <FileText className="size-4 text-ink-500" />
         <span className="flex-1 text-ink-700">No invoice yet</span>
+        <OrderExcel sale={sale} />
         {!open && (
           <button type="button" className="btn-secondary h-9" onClick={() => setOpen(true)}>
             Create invoice

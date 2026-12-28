@@ -89,6 +89,10 @@ import type {
   SkuReport,
   StaffReport,
   DuesReport,
+  ReminderChannel,
+  ReminderLogEntry,
+  ReminderResult,
+  ReminderSettings,
   DuesSide,
   BackupInfo,
   BackupJob,
@@ -99,6 +103,10 @@ import type {
   RoleInput,
   ProductImportPreview,
   ImportJob,
+  CartDetail,
+  CartInsights,
+  CartList,
+  CartState,
   CatalogueSettings,
   LabelItemsQuery,
   LabelItemsResult,
@@ -377,6 +385,14 @@ export function createApiClient(opts: ClientOptions) {
         q: Record<string, string | undefined>,
       ) => download(`/admin/reports/${report}`, { ...q, format: 'xlsx' }),
     },
+    /** Payment reminders to customers who owe money, by hand or on a schedule. */
+    reminders: {
+      settings: () => request<ReminderSettings>('GET', '/admin/reminders/settings'),
+      saveSettings: (body: ReminderSettings) => request<ReminderSettings>('PUT', '/admin/reminders/settings', body),
+      send: (body: { customerIds: string[]; channels: ReminderChannel[]; message?: string }) =>
+        request<ReminderResult[]>('POST', '/admin/reminders/send', body),
+      log: (customerId?: string) => request<ReminderLogEntry[]>('GET', '/admin/reminders', undefined, { customerId }),
+    },
     /** Super admin only. Jobs run on the server; follow them with progress. */
     backups: {
       overview: () => request<BackupOverview>('GET', '/admin/backups'),
@@ -558,6 +574,21 @@ export function createApiClient(opts: ClientOptions) {
       },
       /** The server downloads a public image link and stores it as compressed WebP. */
       importUrl: (url: string) => request<StoredImage>('POST', '/admin/media/import', { url }),
+    },
+    carts: {
+      list: (
+        q: {
+          storefrontId?: string;
+          state?: CartState;
+          hours?: number;
+          search?: string;
+          page?: number;
+          pageSize?: number;
+        } = {},
+      ) => request<CartList>('GET', '/admin/carts', undefined, q),
+      get: (id: string, hours?: number) => request<CartDetail>('GET', `/admin/carts/${id}`, undefined, { hours }),
+      insights: (q: { storefrontId?: string; hours?: number; days?: number } = {}) =>
+        request<CartInsights>('GET', '/admin/carts/insights', undefined, q),
     },
     customers: {
       list: (q: { search?: string; owing?: boolean; page?: number; pageSize?: number } = {}) =>

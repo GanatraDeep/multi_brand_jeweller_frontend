@@ -105,6 +105,7 @@ export function CheckoutForm({
         pincode: address.pincode,
       },
       note: note || undefined,
+      cartToken: bag.token ?? undefined,
     };
     try {
       const placed = await storeFetch<PlacedOrder>('checkout', { body });

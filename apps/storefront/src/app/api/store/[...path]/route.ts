@@ -7,7 +7,7 @@ import { AFFILIATE_COOKIE, apiUrl, brandHeaders, CUSTOMER_COOKIE, REF_COOKIE } f
  * the brand and the visitor's sign-in (kept in httpOnly cookies) and passes only these paths through.
  */
 const ALLOWED =
-  /^(cart\/quote|checkout|orders\/[\w-]+(\/razorpay)?|account(\/code|\/verify)?|affiliate\/(click|register|login|forgot|reset|me|payout|password|withdrawals|coupons(\/[\w-]+)?))$/;
+  /^(cart(\/quote)?|checkout|orders\/[\w-]+(\/razorpay)?|account(\/code|\/verify)?|affiliate\/(click|register|login|forgot|reset|me|payout|password|withdrawals|coupons(\/[\w-]+)?))$/;
 
 /** Answers that carry a new sign-in token, and the cookie it goes into. */
 const SIGNS_IN: Record<string, string> = {
@@ -27,7 +27,7 @@ async function proxy(request: Request, path: string[]) {
   const token = jar.get(session)?.value;
   const ref = joined === 'checkout' ? jar.get(REF_COOKIE)?.value : undefined;
   const body = request.method === 'GET' ? undefined : await request.text();
-  const res = await fetch(`${apiUrl()}/store/${joined}`, {
+  const res = await fetch(`${apiUrl()}/store/${joined}${new URL(request.url).search}`, {
     method: request.method,
     headers: {
       ...(await brandHeaders()),

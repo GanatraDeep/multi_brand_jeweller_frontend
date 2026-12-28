@@ -2,8 +2,9 @@ import { formatInr, type PaymentInput, type PaymentMethod, type PurchaseLinesPre
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSpreadsheet, PackagePlus, Plus, Printer, Search, Truck, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { type GstDraft, GstFields, noGst } from '../components/accounting/VoucherForm';
 import { PaymentHistory, RecordPayment } from '../components/RecordPayment';
 import { emptyLine, type Line, LineItems, skuIndex } from '../components/LineItems';
 import {
@@ -20,6 +21,7 @@ import { Badge, Card, Drawer, EmptyState, ErrorText, Field, PageHeader, Skeleton
 import { api } from '../lib/api';
 import { useCanPrice, useCatalogueSettings } from '../lib/catalogue';
 import { formatDate, PAYMENT_METHODS, paymentTone, titleCase } from '../lib/format';
+import { canAccount } from '../lib/people';
 import { useSession } from '../lib/session';
 
 export function PurchasesPage() {
@@ -170,6 +172,7 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
   const purchase = useQuery({ queryKey: ['purchase', id], queryFn: () => api.purchases.get(id!), enabled: !!id });
   const p = purchase.data;
   const navigate = useNavigate();
+  const { me } = useSession();
   const due = p ? Number(p.total) - Number(p.amountPaid) : 0;
   const qc = useQueryClient();
   const pay = useMutation({
@@ -188,11 +191,17 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
       wide
       title={p ? `Purchase ${p.number}` : 'Purchase'}
       subtitle={
-        p && `${p.company?.name ?? 'Central purchase'} · ${formatDate(p.purchaseDate)} · by ${p.createdBy.name}`
+        p &&
+        `${p.company?.name ?? 'Central purchase'} · ${formatDate(p.purchaseDate)} ${p.billNumber ? ` · bill ${p.billNumber}` : ''} · by ${p.createdBy.name}`
       }
       footer={
         p && (
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            {canAccount(me, p.companyId) && (
+              <Link className="btn-secondary" to={`/accounting?tab=notes&kind=DEBIT&new=DEBIT&doc=${p.id}`}>
+                Return to vendor
+              </Link>
+            )}
             <button
               type="button"
               className="btn-gold"
@@ -280,6 +289,15 @@ function PurchaseDrawer({ id, onClose }: { id: string | null; onClose: () => voi
                 ))}
               </tbody>
               <tfoot>
+                {p.gstMode !== 'NONE' && (
+                  <tr>
+                    <td colSpan={5} className="text-right text-ink-500">
+                      {toNumber(p.gstRate)}% GST {p.gstMode === 'ADDED' ? 'added' : 'included'}, claimed by{' '}
+                      {p.gstCompany?.name}
+                    </td>
+                    <td className="text-right tabular-nums">{formatInr(p.gstAmount)}</td>
+                  </tr>
+                )}
                 <tr>
                   <td colSpan={5} className="text-right font-medium">
                     Total
@@ -324,6 +342,9 @@ function NewPurchaseDrawer({
   const [amountPaid, setAmountPaid] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [notes, setNotes] = useState('');
+  const [billNumber, setBillNumber] = useState('');
+  const [gst, setGst] = useState<GstDraft>(noGst);
+  const [gstCompany, setGstCompany] = useState('');
   const index = useMemo(() => skuIndex(products.data?.items), [products.data]);
   const [importing, setImporting] = useState(false);
 
@@ -342,6 +363,16 @@ function NewPurchaseDrawer({
         amountPaid: Number(amountPaid || 0),
         paymentMethod,
         notes: notes || undefined,
+        billNumber: billNumber.trim() || undefined,
+        gst:
+          gst.mode === 'NONE'
+            ? undefined
+            : {
+                mode: gst.mode,
+                rate: Number(gst.rate),
+                interState: gst.interState,
+                companyId: companyId || gstCompany || undefined,
+              },
       }),
     onSuccess: (p) => {
       toast.success(
@@ -357,6 +388,8 @@ function NewPurchaseDrawer({
       setDesigns([]);
       setAmountPaid('');
       setNotes('');
+      setBillNumber('');
+      setGst(noGst);
       onClose();
       onCreated(p.id);
     },
@@ -406,6 +439,14 @@ function NewPurchaseDrawer({
               type="date"
               value={purchaseDate}
               onChange={(e) => setPurchaseDate(e.target.value)}
+            />
+          </Field>
+          <Field label="Vendor's bill number">
+            <input
+              className="input"
+              maxLength={60}
+              value={billNumber}
+              onChange={(e) => setBillNumber(e.target.value)}
             />
           </Field>
         </div>
@@ -473,6 +514,31 @@ function NewPurchaseDrawer({
                   ) + designsTotal(designs, categories.data ?? [], pricing, storefronts),
                 )}
               </span>
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-end gap-4 rounded-2xl bg-white p-4 ring-1 ring-ink-100">
+          <GstFields value={gst} onChange={setGst} />
+          {gst.mode !== 'NONE' && !companyId && (
+            <Field label="GST number on the bill">
+              <select
+                className="input w-auto"
+                required
+                value={gstCompany}
+                onChange={(e) => setGstCompany(e.target.value)}
+              >
+                <option value="">Choose the brand…</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {gst.mode === 'ADDED' && (
+            <p className="w-full text-sm text-ink-500">
+              {gst.rate}% GST is added to the item costs in the bill's total.
             </p>
           )}
         </div>

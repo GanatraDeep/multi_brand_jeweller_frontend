@@ -54,11 +54,13 @@ export function SheetDrop({
   busy,
   file,
   compact,
+  note = '.xlsx or .csv, up to 2,000 rows',
 }: {
   onFile: (f: File) => void;
   busy?: boolean;
   file?: File | null;
   compact?: boolean;
+  note?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -117,9 +119,7 @@ export function SheetDrop({
       <span className="text-sm font-medium text-ink-900">
         {busy ? 'Checking every row…' : file ? file.name : 'Drop your Excel or CSV file here'}
       </span>
-      <span className="text-xs text-ink-500">
-        {file && !busy ? 'Click to choose another file' : '.xlsx or .csv, up to 2,000 rows'}
-      </span>
+      <span className="text-xs text-ink-500">{file && !busy ? 'Click to choose another file' : note}</span>
     </button>
   );
 }

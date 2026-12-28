@@ -96,7 +96,7 @@ export function PaymentHistory({
         {payments.map((p) => (
           <li key={p.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
             <span>
-              <span className="font-medium">{titleCase(p.method)}</span>
+              <span className="font-medium">{p.method === 'NOTE' ? 'Taken off by a note' : titleCase(p.method)}</span>
               {p.reference && <span className="text-ink-400"> · {p.reference}</span>}
               <span className="block text-xs text-ink-400">{formatDateTime(p.paidAt)}</span>
             </span>

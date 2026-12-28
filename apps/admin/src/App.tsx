@@ -5,6 +5,7 @@ import { Skeleton } from './components/ui';
 import { SessionProvider } from './lib/session';
 import { AffiliatePage } from './pages/AffiliatePage';
 import { AffiliatesPage } from './pages/AffiliatesPage';
+import { NotePrintPage } from './pages/NotePrintPage';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { IntegrationEditorPage } from './pages/IntegrationEditorPage';
@@ -38,6 +39,7 @@ import { StorefrontsPage } from './pages/StorefrontsPage';
 import { TeamPage } from './pages/TeamPage';
 
 // The dashboard pulls in the charting library; load it on demand so other pages open fast.
+const AccountingPage = lazy(() => import('./pages/AccountingPage').then((m) => ({ default: m.AccountingPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 
 export function App() {
@@ -53,6 +55,7 @@ export function App() {
         }
       />
       {[
+        { path: '/print/note/:id', page: <NotePrintPage /> },
         { path: '/print/payslip/:id', page: <PayslipPrintPage /> },
         { path: '/print/payslips/:month', page: <PayslipsPrintPage /> },
       ].map(({ path, page }) => (
@@ -78,6 +81,14 @@ export function App() {
           }
         />
         <Route path="reports" element={<ReportsPage />} />
+        <Route
+          path="accounting"
+          element={
+            <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+              <AccountingPage />
+            </Suspense>
+          }
+        />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="shipping" element={<ShippingPage />} />
         <Route path="affiliates" element={<AffiliatesPage />} />

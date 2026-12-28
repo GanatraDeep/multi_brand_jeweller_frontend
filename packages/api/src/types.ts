@@ -7,7 +7,7 @@ export type Decimal = string;
 export type BusinessModel = 'B2B_WHOLESALE' | 'B2B_SEMI_WHOLESALE' | 'D2C';
 export type PriceDisplay = 'ACTUAL_AND_DISCOUNTED' | 'DISCOUNTED_ONLY' | 'ACTUAL_ONLY';
 export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
-export type PaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'CREDIT' | 'OTHER';
+export type PaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'CREDIT' | 'OTHER' | 'NOTE';
 export type PaymentStatus = 'PAID' | 'PARTIAL' | 'PENDING' | 'ON_HOLD';
 export type SaleSource = 'ERP' | 'WEBSITE' | 'DESKTOP_APP' | 'PHONE' | 'MANUAL' | 'VIDEO_CALL' | 'OFFLINE';
 /** Sources as people pick and compare them; older ERP and MANUAL orders count as OFFLINE. */
@@ -575,6 +575,10 @@ export interface PurchaseInput {
   amountPaid?: number;
   paymentMethod?: PaymentMethod;
   notes?: string;
+  /** The vendor's own bill number. */
+  billNumber?: string;
+  /** `companyId`: whose GST number is on the bill; needed on a central purchase. */
+  gst?: { mode: 'NONE' | 'INCLUDED' | 'ADDED'; rate: number; interState: boolean; companyId?: string };
 }
 
 /** A design bought for the first time. `quantities` follows `newProduct.variants` (one number for a single SKU). */
@@ -599,10 +603,16 @@ export interface Purchase {
   supplier: { name: string } | null;
   createdBy: { name: string };
   notes: string | null;
+  billNumber: string | null;
+  gstMode: 'NONE' | 'INCLUDED' | 'ADDED';
+  gstRate: Decimal;
+  gstInterState: boolean;
+  gstAmount: Decimal;
   _count?: { items: number };
 }
 
 export interface PurchaseDetail extends Omit<Purchase, 'supplier'> {
+  gstCompany: { id: string; name: string } | null;
   supplier: Vendor | null;
   /** Products whose new sale prices wait for the owner's approval (only right after saving). */
   pricesSentForApproval?: number;
@@ -1128,7 +1138,7 @@ export interface StoredImage {
 
 export interface PaymentInput {
   amount: number;
-  method: Exclude<PaymentMethod, 'CREDIT'>;
+  method: Exclude<PaymentMethod, 'CREDIT' | 'NOTE'>;
   reference?: string;
   notes?: string;
 }

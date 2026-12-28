@@ -1,3 +1,4 @@
+import { accountingApi } from './accounting';
 import { affiliateApi, affiliatePanelApi } from './affiliates';
 import type {
   BlogPost,
@@ -229,8 +230,8 @@ export function createApiClient(opts: ClientOptions) {
   }
 
   /** Downloads a file (e.g. an Excel template or report) as a Blob. */
-  async function download(path: string, query?: Query): Promise<Blob> {
-    return (await send('GET', path, undefined, query)).blob();
+  async function download(path: string, query?: Query, company?: string | null): Promise<Blob> {
+    return (await send('GET', path, undefined, query, company)).blob();
   }
 
   const fileForm = (file: Blob, filename: string) => {
@@ -242,6 +243,7 @@ export function createApiClient(opts: ClientOptions) {
   return {
     request,
     download,
+    accounting: accountingApi(request, download, fileForm),
     auth: {
       login: (email: string, password: string) =>
         request<{ accessToken: string }>('POST', '/auth/login', { email, password }),

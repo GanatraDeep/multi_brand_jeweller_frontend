@@ -4,6 +4,14 @@ import type { Me } from '@jeweller/api';
 export const canManageStaff = (me: Me) =>
   me.isSuperAdmin || me.memberships.some((m) => m.isCompanyAdmin || m.permissions.includes('hr.manage'));
 
+/** Whether this person may change the books of a company, or the central books when it is null. */
+export const canAccount = (me: Me, companyId: string | null) =>
+  me.isSuperAdmin ||
+  me.memberships.some(
+    (m) =>
+      (!companyId || m.companyId === companyId) && (m.isCompanyAdmin || m.permissions.includes('accounting.write')),
+  );
+
 /** Days are plain "2026-12-20" strings and months "2026-12", in Indian time. */
 export const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 

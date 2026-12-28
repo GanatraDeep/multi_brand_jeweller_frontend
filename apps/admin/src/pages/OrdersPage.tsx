@@ -51,6 +51,7 @@ import {
   statusTone,
   titleCase,
 } from '../lib/format';
+import { canAccount } from '../lib/people';
 import { useSession } from '../lib/session';
 import { useUrlPage } from '../lib/views';
 
@@ -739,6 +740,7 @@ function OrderExcel({ sale }: { sale: SaleDetail }) {
 function InvoicePanel({ sale, onDone }: { sale: SaleDetail; onDone: () => void }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { me } = useSession();
   const [open, setOpen] = useState(false);
   // GST follows where the goods go.
   const [placeOfSupply, setPlaceOfSupply] = useState(sale.shippingAddress?.state ?? '');
@@ -775,6 +777,14 @@ function InvoicePanel({ sale, onDone }: { sale: SaleDetail; onDone: () => void }
           Invoice <span className="font-medium">{sale.invoice.number}</span>
         </span>
         <OrderExcel sale={sale} />
+        {canAccount(me, sale.companyId) && (
+          <Link
+            to={`/accounting?tab=notes&new=CREDIT&doc=${sale.id}`}
+            className="font-medium text-emerald-800 hover:underline"
+          >
+            Return items
+          </Link>
+        )}
         <Link to={`/invoices/${sale.invoice.id}`} className="font-medium text-emerald-800 hover:underline">
           Open invoice
         </Link>

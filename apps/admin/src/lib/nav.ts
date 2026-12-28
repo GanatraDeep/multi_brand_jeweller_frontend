@@ -1,6 +1,7 @@
 import type { SidebarLayout, SidebarRow } from '@jeweller/api';
 import {
   BarChart3,
+  BookOpen,
   Boxes,
   CalendarCheck,
   FileCog,
@@ -38,6 +39,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'reports', to: '/reports', label: 'Reports', icon: BarChart3 },
+  { key: 'accounting', to: '/accounting', label: 'Accounting', icon: BookOpen },
   { key: 'orders', to: '/orders', label: 'Orders', icon: ShoppingBag },
   { key: 'invoices', to: '/invoices', label: 'Invoices', icon: FileText },
   { key: 'shipping', to: '/shipping', label: 'Shipping stickers', icon: Truck },
@@ -70,6 +72,7 @@ export const DEFAULT_SIDEBAR: SidebarLayout = {
     { t: 'h', id: 'overview', title: 'Overview' },
     link('dashboard'),
     link('reports'),
+    link('accounting'),
     { t: 'h', id: 'sell', title: 'Sell' },
     link('orders'),
     link('invoices'),

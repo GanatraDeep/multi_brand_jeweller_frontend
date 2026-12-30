@@ -65,7 +65,7 @@ export function HeaderActions({ shop }: { shop: boolean }) {
             </div>
           </div>
           <Link href="/bag" className="btn-store mt-3 flex h-10 w-full items-center justify-center text-sm">
-            View bag and check out
+            {bag.requestOnly ? 'View bag' : 'View bag and check out'}
           </Link>
         </div>
       )}

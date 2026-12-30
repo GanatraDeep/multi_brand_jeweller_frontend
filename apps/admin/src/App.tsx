@@ -28,6 +28,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NewProductPage } from './pages/NewProductPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { PayrollPage, PayslipPrintPage, PayslipsPrintPage } from './pages/PayrollPage';
+import { PrivateStoresPage } from './pages/PrivateStoresPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { PurchasesPage } from './pages/PurchasesPage';
@@ -93,6 +94,7 @@ export function App() {
         <Route path="shipping" element={<ShippingPage />} />
         <Route path="affiliates" element={<AffiliatesPage />} />
         <Route path="affiliates/:storefrontId/:id" element={<AffiliatePage />} />
+        <Route path="private-stores" element={<PrivateStoresPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="carts" element={<CartsPage />} />
         <Route path="products" element={<ProductsPage />} />

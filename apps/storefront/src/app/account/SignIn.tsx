@@ -1,16 +1,41 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { SIGNED_IN_EVENT } from '@/components/bag/BagProvider';
 import { storeFetch } from '@/lib/storeClient';
 
 const field =
   'h-12 w-full rounded-xl border border-stone-300 bg-white px-4 text-[15px] outline-none focus:border-brand';
 
-/** Sign in with a code sent by email. New customers get an account the same way. */
-export function SignIn({ next }: { next: string }) {
+function Input({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide opacity-70">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/**
+ * Sign in with a code sent by email. New customers get an account the same way.
+ * Private stores also hand out a login ID and password.
+ */
+export function SignIn({
+  next,
+  loginId: offersId,
+  startWithId,
+  emailCode = true,
+}: {
+  next: string;
+  loginId?: boolean;
+  startWithId?: boolean;
+  emailCode?: boolean;
+}) {
   const router = useRouter();
+  const [withId, setWithId] = useState(!!offersId && (startWithId || !emailCode));
+  const [loginId, setLoginId] = useState('');
+  const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
@@ -29,6 +54,68 @@ export function SignIn({ next }: { next: string }) {
     }
   };
 
+  const enter = () => {
+    window.dispatchEvent(new Event(SIGNED_IN_EVENT));
+    router.push(next);
+    router.refresh();
+  };
+
+  const other = offersId && emailCode && (
+    <button
+      type="button"
+      className="w-full text-sm underline opacity-70"
+      onClick={() => {
+        setWithId(!withId);
+        setError(null);
+      }}
+    >
+      {withId ? 'Sign in with your email instead' : 'I have a login ID and password'}
+    </button>
+  );
+
+  if (withId)
+    return (
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => {
+            await storeFetch('access/login', { body: { loginId, password } });
+            enter();
+          });
+        }}
+      >
+        <Input label="Login ID">
+          <input
+            required
+            autoComplete="username"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={40}
+            className={field}
+            value={loginId}
+            onChange={(e) => setLoginId(e.target.value)}
+          />
+        </Input>
+        <Input label="Password">
+          <input
+            required
+            type="password"
+            autoComplete="current-password"
+            maxLength={100}
+            className={field}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Input>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <button type="submit" disabled={busy} className="btn-store h-12 w-full disabled:opacity-50">
+          {busy ? 'Please wait…' : 'Sign in'}
+        </button>
+        {other}
+      </form>
+    );
+
   return (
     <form
       className="space-y-4"
@@ -42,9 +129,7 @@ export function SignIn({ next }: { next: string }) {
         else
           void run(async () => {
             await storeFetch('account/verify', { body: { email, code } });
-            window.dispatchEvent(new Event(SIGNED_IN_EVENT));
-            router.push(next);
-            router.refresh();
+            enter();
           });
       }}
     >
@@ -89,6 +174,7 @@ export function SignIn({ next }: { next: string }) {
           Use a different email
         </button>
       )}
+      {step === 'email' && other}
     </form>
   );
 }

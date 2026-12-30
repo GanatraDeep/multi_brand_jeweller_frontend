@@ -124,7 +124,7 @@ export function BagView({ freeAbove, minOrder }: { freeAbove: number | null; min
           aria-disabled={belowMin || short.length > 0}
           className={`btn-store h-14 w-full ${belowMin || short.length ? 'pointer-events-none opacity-40' : ''}`}
         >
-          Check out
+          {bag.requestOnly ? 'Continue to order request' : 'Check out'}
         </Link>
         <Link href="/shop" className="block text-center text-sm underline opacity-70">
           Continue shopping

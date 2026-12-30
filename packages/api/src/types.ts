@@ -343,6 +343,8 @@ export interface Storefront {
   theme: StorefrontTheme;
   settings: Record<string, unknown>;
   isActive: boolean;
+  /** Only approved customers see its products. */
+  isPrivate: boolean;
   /** Invoice design for this brand; null = the default template. */
   invoiceTemplateId?: string | null;
   domains: { id: string; hostname: string; isPrimary: boolean }[];
@@ -982,6 +984,8 @@ export interface StoreConfig {
   checkout: PublicCheckout;
   /** Null when the brand has no affiliate program; `open` when anyone can apply on the website. */
   affiliates: { open: boolean } | null;
+  /** `open` is false when the brand is private and this visitor may not see its products. */
+  access: { private: boolean; open: boolean };
 }
 
 export interface StoreCategory {

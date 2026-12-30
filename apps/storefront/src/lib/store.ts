@@ -12,6 +12,9 @@ export const AFFILIATE_COOKIE = 'affiliate';
 /** httpOnly cookie with the code of the affiliate whose link brought this shopper here. */
 export const REF_COOKIE = 'ref';
 
+/** httpOnly cookie with the temporary link that opened a private store for this visitor. */
+export const ACCESS_COOKIE = 'store_access';
+
 export const brandOverrideAllowed = () => process.env.ALLOW_BRAND_OVERRIDE === 'true';
 
 /**
@@ -28,27 +31,29 @@ export async function brandHeaders(): Promise<Record<string, string>> {
 
 export const apiUrl = () => process.env.API_URL ?? 'http://localhost:3000';
 
+/** Headers that tell the API who is visiting: the signed-in customer, and the link that let them in. */
+export async function visitorHeaders(): Promise<Record<string, string>> {
+  const jar = await cookies();
+  const token = jar.get(CUSTOMER_COOKIE)?.value;
+  const link = jar.get(ACCESS_COOKIE)?.value;
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(link ? { 'X-Store-Access': link } : {}) };
+}
+
+/** The store as this visitor may see it; a private brand's products come only to people it let in. */
 export const getStoreApi = cache(async () =>
   createApiClient({
     baseUrl: apiUrl(),
-    headers: await brandHeaders(),
+    headers: { ...(await brandHeaders()), ...(await visitorHeaders()) },
     // Prices and stock change often; always read fresh data.
     init: { cache: 'no-store' },
   }),
 );
 
-/** Like getStoreApi, signed in as the customer when they are. */
-export const getCustomerApi = cache(async () => {
-  const token = (await cookies()).get(CUSTOMER_COOKIE)?.value;
-  return {
-    signedIn: !!token,
-    api: createApiClient({
-      baseUrl: apiUrl(),
-      headers: { ...(await brandHeaders()), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      init: { cache: 'no-store' },
-    }),
-  };
-});
+/** The store API, and whether there is a customer sign-in to try. */
+export const getCustomerApi = cache(async () => ({
+  signedIn: !!(await cookies()).get(CUSTOMER_COOKIE)?.value,
+  api: await getStoreApi(),
+}));
 
 /** The affiliate's own panel; `signedIn` says whether there is a token to try. */
 export const getAffiliateApi = cache(async () => {
@@ -90,5 +95,11 @@ export const getStoreConfig = cache(async (): Promise<StoreConfig | null> => {
     throw e;
   }
 });
+
+// `access` is missing while an API from before private stores is still running.
+/** Orders go to the brand as requests, without payment. */
+export const isPrivate = (c: StoreConfig) => !!c.access?.private;
+/** The brand is private and this visitor may not see its products. */
+export const isLocked = (c: StoreConfig) => isPrivate(c) && !c.access.open;
 
 export const isB2B = (c: StoreConfig) => c.businessModel !== 'D2C';

@@ -93,7 +93,7 @@ export function AddToBag({ product }: { product: StoreProduct }) {
           }}
           className="h-14 w-full rounded-full border border-stone-900 text-sm font-semibold tracking-wide transition hover:bg-stone-900 hover:text-white"
         >
-          Buy now
+          {bag.requestOnly ? 'Request this now' : 'Buy now'}
         </button>
       )}
     </div>

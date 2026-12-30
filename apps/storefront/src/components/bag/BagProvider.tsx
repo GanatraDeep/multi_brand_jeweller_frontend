@@ -29,6 +29,8 @@ interface Bag {
   remove: (sku: string) => void;
   setCode: (code: string | null) => void;
   clear: () => void;
+  /** A private store: the bag is sent as a request, not paid for. */
+  requestOnly: boolean;
   /** Set briefly after adding, for the "Added to bag" note. */
   justAdded: BagItem | null;
 }
@@ -53,7 +55,18 @@ function union(a: BagItem[], b: BagItem[]) {
  * The shopper's bag per brand: kept in this browser and saved on the server, so it follows a signed-in
  * customer to other devices and the shop can see carts left behind.
  */
-export function BagProvider({ brand, children }: { brand: string; children: ReactNode }) {
+export function BagProvider({
+  brand,
+  requestOnly = false,
+  closed = false,
+  children,
+}: {
+  brand: string;
+  requestOnly?: boolean;
+  /** A private store this visitor may not see yet: the bag stays in this browser. */
+  closed?: boolean;
+  children: ReactNode;
+}) {
   const key = `bag:${brand}`;
   const [ready, setReady] = useState(false);
   const [items, setItems] = useState<BagItem[]>([]);
@@ -64,13 +77,13 @@ export function BagProvider({ brand, children }: { brand: string; children: Reac
   const loaded = useRef<string | null>(null);
 
   // Loads the server's copy and joins it with this browser's.
-  const pull = useCallback(async (local: BagItem[], localToken: string | null) => {
+  const pull = useCallback(async (localToken: string | null) => {
     try {
       const r = await storeFetch<{ token: string | null; code: string | null; items: BagItem[] }>(
         `cart${localToken ? `?token=${encodeURIComponent(localToken)}` : ''}`,
       );
-      const merged = union(local, r.items);
-      setItems(merged);
+      // Joined with the bag as it is now: something may have been added while this was loading.
+      setItems((now) => union(now, r.items));
       setToken(r.token ?? localToken);
       if (r.code) setCodeState((c) => c ?? r.code);
       // What the server holds; anything only this browser had is saved back next.
@@ -98,8 +111,8 @@ export function BagProvider({ brand, children }: { brand: string; children: Reac
       /* a broken saved bag starts empty */
     }
     setReady(true);
-    void pull(local, localToken);
-  }, [key, pull]);
+    if (!closed) void pull(localToken);
+  }, [key, pull, closed]);
   useEffect(() => {
     if (ready) localStorage.setItem(key, JSON.stringify({ items, code, token }));
   }, [ready, key, items, code, token]);
@@ -108,7 +121,7 @@ export function BagProvider({ brand, children }: { brand: string; children: Reac
   const tokenRef = useRef(token);
   tokenRef.current = token;
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || closed) return;
     const sig = JSON.stringify(items.map((i) => [i.sku, i.quantity]));
     if (sig === loaded.current) return;
     const t = setTimeout(() => {
@@ -124,13 +137,13 @@ export function BagProvider({ brand, children }: { brand: string; children: Reac
         .catch(() => undefined);
     }, 800);
     return () => clearTimeout(t);
-  }, [ready, items, code]);
+  }, [ready, closed, items, code]);
 
   useEffect(() => {
-    const onSignIn = () => void pull(items, tokenRef.current);
+    const onSignIn = () => void pull(tokenRef.current);
     window.addEventListener(SIGNED_IN_EVENT, onSignIn);
     return () => window.removeEventListener(SIGNED_IN_EVENT, onSignIn);
-  }, [pull, items]);
+  }, [pull]);
   useEffect(() => {
     if (!justAdded) return;
     const t = setTimeout(() => setJustAdded(null), 3500);
@@ -174,9 +187,10 @@ export function BagProvider({ brand, children }: { brand: string; children: Reac
       remove,
       setCode: setCodeState,
       clear,
+      requestOnly,
       justAdded,
     }),
-    [ready, items, code, token, add, setQuantity, remove, clear, justAdded],
+    [ready, items, code, token, add, setQuantity, remove, clear, requestOnly, justAdded],
   );
   return <BagContext.Provider value={value}>{children}</BagContext.Provider>;
 }

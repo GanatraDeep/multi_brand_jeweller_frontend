@@ -1,17 +1,18 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { AFFILIATE_COOKIE, apiUrl, brandHeaders, CUSTOMER_COOKIE, REF_COOKIE } from '@/lib/store';
+import { ACCESS_COOKIE, AFFILIATE_COOKIE, apiUrl, brandHeaders, CUSTOMER_COOKIE, REF_COOKIE } from '@/lib/store';
 
 /**
- * The browser's door to the store API: the bag, checkout, orders, sign-in and the affiliate panel. It adds
+ * The browser's door to the store API: the bag, checkout, orders, sign-in, private stores and the affiliate panel. It adds
  * the brand and the visitor's sign-in (kept in httpOnly cookies) and passes only these paths through.
  */
 const ALLOWED =
-  /^(cart(\/quote)?|checkout|orders\/[\w-]+(\/razorpay|\/cancel)?|account(\/code|\/verify)?|affiliate\/(click|register|login|forgot|reset|me|payout|password|withdrawals|coupons(\/[\w-]+)?))$/;
+  /^(cart(\/quote)?|checkout|orders\/[\w-]+(\/razorpay|\/cancel)?|account(\/code|\/verify)?|access\/(request|login)|order-requests|affiliate\/(click|register|login|forgot|reset|me|payout|password|withdrawals|coupons(\/[\w-]+)?))$/;
 
 /** Answers that carry a new sign-in token, and the cookie it goes into. */
 const SIGNS_IN: Record<string, string> = {
   'account/verify': CUSTOMER_COOKIE,
+  'access/login': CUSTOMER_COOKIE,
   'affiliate/register': AFFILIATE_COOKIE,
   'affiliate/login': AFFILIATE_COOKIE,
   'affiliate/reset': AFFILIATE_COOKIE,
@@ -27,6 +28,7 @@ async function proxy(request: Request, path: string[]) {
   const jar = await cookies();
   const session = joined.startsWith('affiliate/') ? AFFILIATE_COOKIE : CUSTOMER_COOKIE;
   const token = jar.get(session)?.value;
+  const link = jar.get(ACCESS_COOKIE)?.value;
   const ref = joined === 'checkout' ? jar.get(REF_COOKIE)?.value : undefined;
   const body = request.method === 'GET' ? undefined : await request.text();
   const res = await fetch(`${apiUrl()}/store/${joined}${new URL(request.url).search}`, {
@@ -34,6 +36,7 @@ async function proxy(request: Request, path: string[]) {
     headers: {
       ...(await brandHeaders()),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(link ? { 'X-Store-Access': link } : {}),
       ...(ref ? { 'X-Affiliate-Ref': ref } : {}),
       ...(DESKTOP_APP.test(request.headers.get('user-agent') ?? '') ? { 'X-Sale-Channel': 'desktop-app' } : {}),
       ...(body ? { 'Content-Type': 'application/json' } : {}),

@@ -1,6 +1,6 @@
 import type { BusinessModel, PriceDisplay, Storefront } from '@jeweller/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Globe, Megaphone, Palette, Pencil, Plus, Receipt, Store } from 'lucide-react';
+import { ExternalLink, Globe, Lock, Megaphone, Palette, Pencil, Plus, Receipt, Store } from 'lucide-react';
 import { CompanyBillingDrawer } from '../components/CompanyBillingDrawer';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -115,6 +115,11 @@ export function StorefrontsPage() {
                     <Badge tone={s.isActive ? 'good' : 'neutral'} className="mt-0.5">
                       {s.isActive ? 'Live' : 'Paused'}
                     </Badge>
+                    {s.isPrivate && (
+                      <Badge tone="gold" className="mt-0.5 ml-1">
+                        Private
+                      </Badge>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center justify-between border-t border-ink-100 px-5 py-3 text-sm">
@@ -124,6 +129,14 @@ export function StorefrontsPage() {
                     {s.domains.length > 1 && <span className="text-xs text-ink-400">+{s.domains.length - 1}</span>}
                   </span>
                   <span className="flex shrink-0 items-center gap-4">
+                    {me.isSuperAdmin && (
+                      <Link
+                        to={`/private-stores?brand=${s.id}&tab=settings`}
+                        className="inline-flex items-center gap-1 font-medium text-ink-700 hover:text-ink-950"
+                      >
+                        <Lock className="size-3.5" /> Privacy
+                      </Link>
+                    )}
                     {me.isSuperAdmin && (
                       <Link
                         to={`/affiliates?brand=${s.id}`}

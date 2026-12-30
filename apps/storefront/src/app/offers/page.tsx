@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { OfferCards } from '@/components/Offers';
-import { getStoreApi, getStoreConfig } from '@/lib/store';
+import { PrivateGate } from '@/components/private/PrivateGate';
+import { getStoreApi, getStoreConfig, isLocked } from '@/lib/store';
 
 export const metadata: Metadata = { title: 'Offers' };
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: 'Offers' };
 export default async function OffersPage() {
   const config = await getStoreConfig();
   if (!config) return null;
+  if (isLocked(config)) return <PrivateGate config={config} next="/offers" />;
   const offers = await (await getStoreApi()).store.offers();
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">

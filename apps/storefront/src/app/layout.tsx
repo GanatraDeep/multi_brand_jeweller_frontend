@@ -8,7 +8,7 @@ import { OutsidePanel } from '@/components/affiliate/OutsidePanel';
 import { RefCapture } from '@/components/affiliate/RefCapture';
 import { Announcement } from '@/components/Announcement';
 import { SmartLink } from '@/components/SmartLink';
-import { getStoreConfig } from '@/lib/store';
+import { getStoreConfig, isLocked, isPrivate } from '@/lib/store';
 import { fontHref, themeStyle } from '@/lib/theme';
 import './globals.css';
 
@@ -98,7 +98,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         )}
       </head>
       <body className="min-h-screen">
-        <BagProvider brand={config.slug}>
+        <BagProvider brand={config.slug} requestOnly={isPrivate(config)} closed={isLocked(config)}>
           {config.affiliates && <RefCapture />}
           <OutsidePanel>
             {d.announcement.enabled && d.announcement.messages.length > 0 && (
@@ -263,7 +263,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     {config.affiliates.open ? 'Become an affiliate' : 'Affiliate program'}
                   </Link>
                 )}
-                {d.footer.showPaymentIcons && (
+                {d.footer.showPaymentIcons && !isPrivate(config) && (
                   <span className="flex gap-2 tracking-wide">
                     {['UPI', 'VISA', 'Mastercard', 'RuPay'].map((p) => (
                       <span key={p} className="rounded border border-white/15 px-2 py-0.5 text-[10px] font-semibold">

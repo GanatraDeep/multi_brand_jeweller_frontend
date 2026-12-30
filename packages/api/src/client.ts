@@ -23,6 +23,7 @@ import type {
   StorePage,
   StorePageInput,
 } from './design';
+import { privateStoreApi, type StoreAccessState, type StoreOrderRequest } from './privateStore';
 import { catalogueApi, integrationApi, type PublicCatalogue } from './integrations';
 import type {
   Payslip,
@@ -682,12 +683,18 @@ export function createApiClient(opts: ClientOptions) {
       removeTemplate: (id: string) => request<void>('DELETE', `/admin/shipping/templates/${id}`),
     },
     affiliates: affiliateApi(request),
+    privateStores: privateStoreApi(request),
     catalogues: catalogueApi(request),
     integrations: integrationApi(request),
     store: {
       affiliate: affiliatePanelApi(request),
       catalogue: (token: string, q: { search?: string; category?: string; page?: number; pageSize?: number } = {}) =>
         request<PublicCatalogue>('GET', `/store/catalogues/${encodeURIComponent(token)}`, undefined, q),
+      access: () => request<StoreAccessState>('GET', '/store/access'),
+      /** Checks a private brand's link and tells until when it works. */
+      openLink: (token: string) => request<{ expiresAt: string }>('POST', '/store/access/link', { token }),
+      orderRequest: (token: string) =>
+        request<StoreOrderRequest>('GET', `/store/order-requests/${encodeURIComponent(token)}`),
       config: () => request<StoreConfig>('GET', '/store/config'),
       categories: () => request<StoreCategory[]>('GET', '/store/categories'),
       products: (

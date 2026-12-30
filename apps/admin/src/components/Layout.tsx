@@ -37,7 +37,20 @@ function PendingBadge() {
     queryFn: api.approvals.count,
     refetchInterval: 60_000,
   });
-  const n = count.data?.pending ?? 0;
+  return <Count n={count.data?.pending ?? 0} />;
+}
+
+/** Customers and order requests waiting for an answer in every private store. */
+function PrivateStoresBadge() {
+  const summary = useQuery({
+    queryKey: ['private-stores', 'summary'],
+    queryFn: api.privateStores.summary,
+    refetchInterval: 60_000,
+  });
+  return <Count n={(summary.data ?? []).reduce((n, s) => n + (s.access ?? 0) + (s.orders ?? 0), 0)} />;
+}
+
+function Count({ n }: { n: number }) {
   if (!n) return null;
   return (
     <span className="ml-auto rounded-full bg-gold-400 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-ink-950">
@@ -71,6 +84,7 @@ function NavItemLink({ node, onNavigate, nested }: { node: NavLinkNode; onNaviga
           />
           <span className="truncate">{node.label}</span>
           {node.item.key === 'approvals' && <PendingBadge />}
+          {node.item.key === 'privateStores' && <PrivateStoresBadge />}
         </>
       )}
     </NavLink>

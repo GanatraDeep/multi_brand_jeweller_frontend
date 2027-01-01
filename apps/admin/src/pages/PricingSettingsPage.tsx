@@ -2,7 +2,7 @@ import { type CatalogueSettings, calculatePrices, formatInr, type PriceRuleSet, 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { toast } from 'sonner';
 import {
   fromRuleDraft,
@@ -90,6 +90,11 @@ function SettingsForm({ initial }: { initial: CatalogueSettings }) {
     )
     .find(Boolean);
 
+  // Rules are applied to products as saved, so unsaved edits must be saved first.
+  const rulesNow = JSON.stringify(pricing);
+  const [savedRules, setSavedRules] = useState(rulesNow);
+  const unsaved = rulesNow !== savedRules;
+
   const save = useMutation({
     mutationFn: () =>
       api.catalogueSettings.save({
@@ -102,6 +107,7 @@ function SettingsForm({ initial }: { initial: CatalogueSettings }) {
         ),
       }),
     onSuccess: (saved) => {
+      setSavedRules(rulesNow);
       qc.setQueryData(['catalogue-settings'], saved);
       toast.success('Settings saved');
     },
@@ -245,9 +251,27 @@ function SettingsForm({ initial }: { initial: CatalogueSettings }) {
             ))}
           </div>
           <p className="mt-3 text-xs text-ink-500">
-            Rules fill in prices as you add products and purchases, and any price can still be changed by hand. Prices
-            already saved stay as they are.
+            Rules fill in prices as you add products and purchases, and any price can still be changed by hand.
           </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-ivory p-4">
+            <div className="min-w-56 flex-1">
+              <p className="text-sm font-medium">Products you already have</p>
+              <p className="mt-0.5 text-xs text-ink-500">
+                {unsaved
+                  ? 'Save these rules first, then apply them to your products.'
+                  : 'Saving rules does not change their prices. Apply the rules to see old and new prices, then confirm.'}
+              </p>
+            </div>
+            {unsaved ? (
+              <button type="button" className="btn-secondary" disabled>
+                Apply to existing products
+              </button>
+            ) : (
+              <Link to="/settings/pricing/apply" className="btn-secondary">
+                Apply to existing products
+              </Link>
+            )}
+          </div>
         </Card>
 
         <Card title="Pieces per label">

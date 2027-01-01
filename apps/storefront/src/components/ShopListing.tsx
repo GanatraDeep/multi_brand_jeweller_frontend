@@ -1,7 +1,8 @@
 import type { StoreSortKey } from '@jeweller/api';
 import Link from 'next/link';
+import { PrivateGate } from '@/components/private/PrivateGate';
 import { ProductCard } from '@/components/ProductCard';
-import { getStoreApi, getStoreConfig, isB2B } from '@/lib/store';
+import { getStoreApi, getStoreConfig, isB2B, isLocked } from '@/lib/store';
 
 const SORT_LABELS: Record<StoreSortKey, string> = {
   newest: 'New arrivals',
@@ -19,6 +20,7 @@ const many = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [
 export async function ShopListing({ category, params }: { category?: string; params: ShopParams }) {
   const config = await getStoreConfig();
   if (!config) return null;
+  if (isLocked(config)) return <PrivateGate config={config} next="/shop" />;
   const f = config.theme.filters;
   const api = await getStoreApi();
   const categories = await api.store.categories();

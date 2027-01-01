@@ -5,5 +5,6 @@ export * from './design';
 export * from './format';
 export * from './integrations';
 export * from './priceRules';
+export * from './privateStore';
 export type * from './types';
 export * from './payroll';

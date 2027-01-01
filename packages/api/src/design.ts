@@ -1,3 +1,4 @@
+import type { OrderRequestSummary } from './privateStore';
 /** Website design and pages of a brand, edited in the admin Storefront studio and rendered by the storefront. */
 
 export const HEADING_FONTS = [
@@ -410,6 +411,8 @@ export interface StoreCustomer {
 
 export interface StoreAccount {
   customer: StoreCustomer;
+  /** Order requests to a private brand that have not become orders. */
+  requests: OrderRequestSummary[];
   orders: {
     number: string;
     token: string | null;

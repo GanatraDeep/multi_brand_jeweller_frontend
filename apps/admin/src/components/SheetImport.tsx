@@ -1,5 +1,5 @@
 import { Download, FileSpreadsheet, UploadCloud } from 'lucide-react';
-import { type DragEvent, useRef, useState } from 'react';
+import { type DragEvent, type ReactNode, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cx, Spinner } from './ui';
 
@@ -122,6 +122,31 @@ export function SheetDrop({
       <span className="text-xs text-ink-500">{file && !busy ? 'Click to choose another file' : note}</span>
     </button>
   );
+}
+
+const SHOW_ROWS = 200;
+/** Product sheets have no row limit; the server works through them in batches. */
+export const PRODUCT_SHEET_NOTE = '.xlsx or .csv, any number of products, up to 50 MB';
+
+/**
+ * The first rows of a long list, and a button for more: thousands at once make the page slow.
+ * Starts again from the top when `of` changes.
+ */
+export function useLongList<T>(rows: T[], of: unknown): [T[], ReactNode] {
+  const [state, setState] = useState({ of, count: SHOW_ROWS });
+  const count = state.of === of ? state.count : SHOW_ROWS;
+  const n = (v: number) => v.toLocaleString('en-IN');
+  return [
+    rows.slice(0, count),
+    rows.length > count && (
+      <div className="flex items-center justify-center gap-3 py-4 text-sm text-ink-500">
+        Showing {n(count)} of {n(rows.length)}
+        <button type="button" className="btn-secondary" onClick={() => setState({ of, count: count + SHOW_ROWS })}>
+          Show more
+        </button>
+      </div>
+    ),
+  ];
 }
 
 /** Errors and warnings for one row. */

@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Mail } from 'lucide-react';
 import { BrandMark, Credits, PRODUCT_NAME, PRODUCT_TAGLINE } from '../components/Brand';
 import { type FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ErrorText, Field, PasswordInput, Spinner } from '../components/ui';
 import { api, session } from '../lib/api';
@@ -11,6 +11,7 @@ type Mode = 'password' | 'code' | 'forgot';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [wasSignedIn] = useState(() => !!session.getToken());
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -64,6 +65,8 @@ export function LoginPage() {
   const action =
     mode === 'password' ? 'Sign in' : !codeSent ? 'Email me a code' : mode === 'code' ? 'Sign in' : 'Set new password';
 
+  // Opened from a bookmark while still signed in.
+  if (wasSignedIn) return <Navigate to="/" replace />;
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-ink-950 lg:block">

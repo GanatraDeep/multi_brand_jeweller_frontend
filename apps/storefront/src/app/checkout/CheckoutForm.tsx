@@ -3,10 +3,12 @@
 import {
   type CheckoutInput,
   INDIAN_STATES,
+  type OrderRequestInput,
   type PayMethod,
   type PlacedOrder,
   type PublicCheckout,
   type StoreOrder,
+  type StoreOrderRequest,
 } from '@jeweller/api';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -40,6 +42,7 @@ export interface Prefill {
   name: string;
   email: string;
   phone: string;
+  businessName?: string;
 }
 
 export function CheckoutForm({
@@ -47,15 +50,18 @@ export function CheckoutForm({
   brand,
   color,
   prefill,
+  requestOnly,
 }: {
   checkout: PublicCheckout;
   brand: string;
   color: string;
   prefill: Prefill | null;
+  /** A private store: the bag goes to the brand as a request, and payment is settled after it is accepted. */
+  requestOnly?: boolean;
 }) {
   const bag = useBag();
   const router = useRouter();
-  const [method, setMethod] = useState<PayMethod>(checkout.methods[0]!);
+  const [method, setMethod] = useState<PayMethod | undefined>(checkout.methods[0]);
   const { advanceMethods, advanceType, advanceValue } = checkout.cod;
   const [advanceMethod, setAdvanceMethod] = useState<PayMethod | undefined>(advanceMethods[0]);
   const [contact, setContact] = useState({
@@ -63,6 +69,7 @@ export function CheckoutForm({
     email: prefill?.email ?? '',
     phone: prefill?.phone ?? '',
   });
+  const [businessName, setBusinessName] = useState(prefill?.businessName ?? '');
   const [address, setAddress] = useState({ line1: '', line2: '', landmark: '', city: '', state: '', pincode: '' });
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -90,12 +97,9 @@ export function CheckoutForm({
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const body: CheckoutInput = {
+    const order = {
       items: bag.items.map((i) => ({ sku: i.sku, quantity: i.quantity })),
       code: quote?.coupon?.status === 'applied' ? bag.code : null,
-      paymentMethod: method,
-      advanceMethod: advance > 0 ? advanceMethod : undefined,
-      contact,
       address: {
         line1: address.line1,
         line2: address.line2 || undefined,
@@ -108,6 +112,27 @@ export function CheckoutForm({
       cartToken: bag.token ?? undefined,
     };
     try {
+      if (requestOnly) {
+        const body: OrderRequestInput = {
+          ...order,
+          contact: {
+            name: contact.name,
+            phone: contact.phone,
+            email: contact.email || undefined,
+            businessName: businessName || undefined,
+          },
+        };
+        const sent = await storeFetch<StoreOrderRequest>('order-requests', { body });
+        bag.clear();
+        router.push(`/requests/${sent.token}?placed=1`);
+        return;
+      }
+      const body: CheckoutInput = {
+        ...order,
+        paymentMethod: method!,
+        advanceMethod: advance > 0 ? advanceMethod : undefined,
+        contact,
+      };
       const placed = await storeFetch<PlacedOrder>('checkout', { body });
       bag.clear();
       if (placed.razorpay) {
@@ -136,7 +161,7 @@ export function CheckoutForm({
       <div className="space-y-10">
         <section>
           <h2 className="font-display text-2xl">Contact</h2>
-          {!prefill && (
+          {!prefill && !requestOnly && (
             <p className="mt-1 text-sm opacity-70">
               Have an account?{' '}
               <Link href="/account?next=/checkout" className="text-brand underline">
@@ -167,9 +192,9 @@ export function CheckoutForm({
                 onChange={(e) => setContact({ ...contact, phone: e.target.value })}
               />
             </Input>
-            <Input label="Email">
+            <Input label={requestOnly ? 'Email (optional)' : 'Email'}>
               <input
-                required
+                required={!requestOnly}
                 type="email"
                 autoComplete="email"
                 className={`${field} sm:col-span-2`}
@@ -177,6 +202,17 @@ export function CheckoutForm({
                 onChange={(e) => setContact({ ...contact, email: e.target.value })}
               />
             </Input>
+            {requestOnly && (
+              <Input label="Business name (optional)">
+                <input
+                  autoComplete="organization"
+                  maxLength={120}
+                  className={field}
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                />
+              </Input>
+            )}
           </div>
         </section>
 
@@ -252,8 +288,8 @@ export function CheckoutForm({
         </section>
 
         <section>
-          <h2 className="font-display text-2xl">Payment</h2>
-          <div className="mt-5 space-y-3" role="radiogroup" aria-label="Payment method">
+          <h2 className="font-display text-2xl">{requestOnly ? 'Anything else' : 'Payment'}</h2>
+          <div className={requestOnly ? 'hidden' : 'mt-5 space-y-3'} role="radiogroup" aria-label="Payment method">
             {checkout.methods.map((m) => (
               <label
                 key={m}
@@ -350,9 +386,21 @@ export function CheckoutForm({
           disabled={busy || !quote || codBlocked}
           className="btn-store h-14 w-full disabled:opacity-50"
         >
-          {busy ? 'Placing your order…' : payOnline ? `Pay ${quote ? inr(advance || quote.total) : ''}` : 'Place order'}
+          {requestOnly
+            ? busy
+              ? 'Sending…'
+              : 'Send order request'
+            : busy
+              ? 'Placing your order…'
+              : payOnline
+                ? `Pay ${quote ? inr(advance || quote.total) : ''}`
+                : 'Place order'}
         </button>
-        <p className="text-center text-xs opacity-60">By placing the order you agree to our terms and return policy.</p>
+        <p className="text-center text-xs opacity-60">
+          {requestOnly
+            ? `You pay nothing now. ${brand} checks your request and tells you how to pay.`
+            : 'By placing the order you agree to our terms and return policy.'}
+        </p>
       </aside>
     </form>
   );

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import QRCode from 'qrcode';
 import { CopyCode } from '@/components/CopyCode';
-import { getStoreApi, getStoreConfig } from '@/lib/store';
+import { getStoreApi, getStoreConfig, isLocked } from '@/lib/store';
 import { inr } from '@/lib/storeClient';
 import { CancelOrder } from './CancelOrder';
 import { ClearBag } from './ClearBag';
@@ -24,7 +24,13 @@ const STEP_LABEL: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  new Date(iso).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
+  });
 
 /** The customer's order page: status, what to pay and how, and what was ordered. */
 export default async function OrderPage({
@@ -89,6 +95,7 @@ export default async function OrderPage({
                 ? `Pay ${inr(order.payNow)} now to confirm`
                 : `Pay ${inr(order.due)} when it arrives`}
           </h2>
+          {!order.paymentMethod && <p className="mt-2 text-sm opacity-75">{config.name} will tell you how to pay.</p>}
           {order.paymentMethod === 'COD' && order.advance > 0 && (
             <p className="mt-2 text-sm opacity-75">
               {order.payNow > 0
@@ -231,9 +238,11 @@ export default async function OrderPage({
             </p>
           )}
           {order.canCancel && <CancelOrder token={order.token} paid={order.amountPaid > 0} />}
-          <Link href="/shop" className="block underline opacity-70">
-            Continue shopping
-          </Link>
+          {!isLocked(config) && (
+            <Link href="/shop" className="block underline opacity-70">
+              Continue shopping
+            </Link>
+          )}
         </aside>
       </div>
     </div>

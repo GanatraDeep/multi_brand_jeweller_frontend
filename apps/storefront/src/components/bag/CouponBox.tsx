@@ -31,28 +31,32 @@ export function CouponBox({
       </div>
     );
   }
+  const apply = () => {
+    if (text.trim()) onChange(text.trim().toUpperCase());
+    setText('');
+  };
+  // Not a form of its own: at checkout it sits inside the order form, and browsers don't nest forms.
   return (
-    <form
-      className="flex gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (text.trim()) onChange(text.trim().toUpperCase());
-        setText('');
-      }}
-    >
+    <div className="flex gap-2">
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          apply();
+        }}
         placeholder="Coupon code"
         aria-label="Coupon code"
         className="h-11 min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 font-mono text-sm uppercase outline-none focus:border-brand"
       />
       <button
-        type="submit"
+        type="button"
+        onClick={apply}
         className="h-11 rounded-full border border-stone-900 px-5 text-sm font-medium hover:bg-stone-900 hover:text-white"
       >
         Apply
       </button>
-    </form>
+    </div>
   );
 }

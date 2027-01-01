@@ -1,4 +1,4 @@
-import type { Me, Storefront } from '@jeweller/api';
+import { ApiError, type Me, type Storefront } from '@jeweller/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { Spinner } from '../components/ui';
@@ -31,9 +31,34 @@ export function useSession(): SessionValue {
   return value;
 }
 
+const isSignedOut = (e: unknown) => e instanceof ApiError && e.status === 401;
+const HOUR = 3600_000;
+
+/** Who is signed in. Also keeps the sign-in going: the server sends a new token when the old one is a day old. */
+async function loadMe(): Promise<Me> {
+  const used = session.getToken();
+  // Another tab may have signed in or out meanwhile; its token stays.
+  const replace = (next: string | null) => session.getToken() === used && session.setToken(next);
+  try {
+    const { accessToken, ...me } = await api.auth.me();
+    if (accessToken) replace(accessToken);
+    return me;
+  } catch (e) {
+    if (isSignedOut(e)) replace(null);
+    throw e;
+  }
+}
+
 export function SessionProvider({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
   const qc = useQueryClient();
-  const meQuery = useQuery({ queryKey: ['me'], queryFn: api.auth.me, retry: false });
+  const meQuery = useQuery({
+    queryKey: ['me'],
+    queryFn: loadMe,
+    // Only the server saying so means signed out; no internet or a restarting server is waited for.
+    retry: (_, e) => !isSignedOut(e),
+    retryDelay: (n) => Math.min(1000 * 2 ** n, 5000),
+    refetchInterval: 6 * HOUR,
+  });
   const sfQuery = useQuery({ queryKey: ['storefronts'], queryFn: api.storefronts.list, enabled: meQuery.isSuccess });
   const [scope, setScopeState] = useState(session.getScope());
 
@@ -48,7 +73,14 @@ export function SessionProvider({ children, fallback }: { children: ReactNode; f
   if (meQuery.isPending) {
     return (
       <div className="flex min-h-screen items-center justify-center text-ink-400">
-        <Spinner className="size-6" />
+        <div className="flex flex-col items-center gap-3 p-6 text-center">
+          <Spinner className="size-6" />
+          {(meQuery.failureCount > 1 || meQuery.isPaused) && (
+            <p className="text-sm text-ink-500">
+              Can't reach the server. Check your internet; this page opens by itself when it is back.
+            </p>
+          )}
+        </div>
       </div>
     );
   }

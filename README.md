@@ -33,6 +33,9 @@ A brand with an affiliate program also serves `/affiliates` (what the program of
 - Pricing and labels (owner): price rules from the base brand's sale price, pieces per label for each brand, and whether products can be added without a purchase
 - Inventory: stock list with quantity and value, out-of-stock filter
 - Storefronts: list brands and add a new one
+- Private stores: a brand can hide its products until the admin lets a visitor in, by approving their request or with a
+  link or account that works for a set time. The bag comes in as an order request to accept or reject. The API withholds
+  the products; the storefront shows `PrivateGate` in their place
 
 ## Local development
 

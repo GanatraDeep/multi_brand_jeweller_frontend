@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AddToBag } from '@/components/bag/AddToBag';
 import { offersFor, ProductOffers } from '@/components/Offers';
+import { PrivateGate } from '@/components/private/PrivateGate';
 import { Price } from '@/components/Price';
-import { getStoreApi, getStoreConfig, isB2B } from '@/lib/store';
+import { getStoreApi, getStoreConfig, isB2B, isLocked } from '@/lib/store';
 
 type Params = Promise<{ sku: string }>;
 
@@ -19,6 +20,8 @@ async function loadProduct(sku: string) {
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const config = await getStoreConfig();
+  if (!config || isLocked(config)) return { title: 'Shop' };
   const product = await loadProduct((await params).sku);
   return { title: product.name, description: product.description ?? undefined };
 }
@@ -26,6 +29,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function ProductPage({ params }: { params: Params }) {
   const config = await getStoreConfig();
   if (!config) return null;
+  if (isLocked(config))
+    return <PrivateGate config={config} next={`/products/${encodeURIComponent((await params).sku)}`} />;
   const product = await loadProduct((await params).sku);
   const offers = offersFor(await (await getStoreApi()).store.offers(), product);
   const b2b = isB2B(config);

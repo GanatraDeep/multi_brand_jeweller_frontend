@@ -32,6 +32,8 @@ export interface Me {
   memberships: { companyId: string; isCompanyAdmin: boolean; permissions: string[] }[];
   companies: { id: string; name: string; slug: string }[];
   preferences: Preferences;
+  /** Set when it is time to renew the sign-in: use this token from now on. */
+  accessToken?: string;
 }
 
 /** One row of the sidebar layout: a heading, a sub-heading, or a link (sub = inside the sub-heading above). */
@@ -343,6 +345,8 @@ export interface Storefront {
   theme: StorefrontTheme;
   settings: Record<string, unknown>;
   isActive: boolean;
+  /** Only approved customers see its products. */
+  isPrivate: boolean;
   /** Invoice design for this brand; null = the default template. */
   invoiceTemplateId?: string | null;
   domains: { id: string; hostname: string; isPrimary: boolean }[];
@@ -921,6 +925,14 @@ export interface ProductUpdateResult {
   columnsMissing: string[];
 }
 
+export interface PriceRulesOptions {
+  categoryId?: string;
+  /** Also list products on brands that have a rule but don't sell them yet. */
+  addToBrands: boolean;
+  /** Replace purchase prices too; empty ones are always filled in. */
+  changeCost: boolean;
+}
+
 /** A product import or bulk update running on the server; poll it until status is no longer running. */
 export interface ImportJob {
   id: string;
@@ -982,6 +994,8 @@ export interface StoreConfig {
   checkout: PublicCheckout;
   /** Null when the brand has no affiliate program; `open` when anyone can apply on the website. */
   affiliates: { open: boolean } | null;
+  /** `open` is false when the brand is private and this visitor may not see its products. */
+  access: { private: boolean; open: boolean };
 }
 
 export interface StoreCategory {

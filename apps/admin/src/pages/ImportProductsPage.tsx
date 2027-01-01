@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { ImportProgress, useImportJob } from '../components/ImportJob';
-import { RowIssues, SheetDrop, TemplateButton } from '../components/SheetImport';
+import { PRODUCT_SHEET_NOTE, RowIssues, SheetDrop, TemplateButton, useLongList } from '../components/SheetImport';
 import { Badge, Card, cx, ErrorText, PageHeader, Segmented, Spinner } from '../components/ui';
 import { PurchaseOnlyNotice } from '../components/PurchaseOnlyNotice';
 import { api } from '../lib/api';
@@ -48,6 +48,7 @@ export function ImportProductsPage() {
   const rows = (preview?.rows ?? []).filter((r) =>
     filter === 'errors' ? r.errors.length : filter === 'ready' ? !r.errors.length : true,
   );
+  const [shown, moreRows] = useLongList(rows, `${filter}:${file?.name}:${preview?.total}`);
   const invalid = preview ? preview.total - preview.valid : 0;
   const withImages = preview?.rows.filter((r) => !r.errors.length && r.images.length).length ?? 0;
   const existing = preview?.existing ?? 0;
@@ -85,7 +86,7 @@ export function ImportProductsPage() {
             </Step>
           </div>
           <div className="mt-4">
-            <SheetDrop onFile={onFile} busy={check.isPending} file={file} />
+            <SheetDrop onFile={onFile} busy={check.isPending} file={file} note={PRODUCT_SHEET_NOTE} />
           </div>
           <ErrorText error={check.error} />
         </Card>
@@ -162,7 +163,7 @@ export function ImportProductsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {shown.map((r) => (
                       <tr key={r.row} className={cx(r.errors.length > 0 && 'bg-red-50/40')}>
                         <td className="text-ink-400 tabular-nums">{r.row}</td>
                         <td>
@@ -192,6 +193,7 @@ export function ImportProductsPage() {
                     ))}
                   </tbody>
                 </table>
+                {moreRows}
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-ink-100 p-4 sm:p-5">
                 {withImages > 0 && (
@@ -252,6 +254,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 function ImportResult({ result, onAgain }: { result: ProductImportResult; onAgain: () => void }) {
+  const [shown, moreRows] = useLongList(result.created, result);
+  const [failed, moreFailed] = useLongList(result.failed, result);
   return (
     <div className="p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -266,7 +270,7 @@ function ImportResult({ result, onAgain }: { result: ProductImportResult; onAgai
         </button>
       </div>
       <ul className="mt-4 max-h-[26rem] divide-y divide-ink-100 overflow-y-auto rounded-xl ring-1 ring-ink-100">
-        {result.created.map((c) => (
+        {shown.map((c) => (
           <li key={c.id} className="flex items-start gap-3 px-4 py-2.5 text-sm">
             <span className="w-10 text-xs text-ink-400 tabular-nums">#{c.row}</span>
             <div className="min-w-0 flex-1">
@@ -282,13 +286,15 @@ function ImportResult({ result, onAgain }: { result: ProductImportResult; onAgai
             <span className="font-mono text-xs text-ink-500">{c.sku}</span>
           </li>
         ))}
-        {result.failed.map((f) => (
+        {moreRows && <li>{moreRows}</li>}
+        {failed.map((f) => (
           <li key={f.row} className="flex gap-3 px-4 py-2.5 text-sm">
             <span className="w-10 text-xs text-ink-400 tabular-nums">#{f.row}</span>
             <span className="flex-1">{f.name}</span>
             <span className="text-xs text-red-600">{f.error}</span>
           </li>
         ))}
+        {moreFailed && <li>{moreFailed}</li>}
       </ul>
     </div>
   );

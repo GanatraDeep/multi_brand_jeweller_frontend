@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
+import { FilterSelect } from '../components/FilterSelect';
 import { BarButton, type ColumnDef, Pager, SelectionBar, ViewMenu } from '../components/ListControls';
 import { Badge, BrandDot, Card, cx, EmptyState, PageHeader, Skeleton, Thumb } from '../components/ui';
 import { api } from '../lib/api';
@@ -33,6 +34,12 @@ const COLUMNS: ColumnDef[] = [
   { key: 'variants', label: 'Variants' },
   { key: 'prices', label: 'Brand prices' },
   { key: 'updated', label: 'Updated' },
+];
+
+const STATUSES = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'ARCHIVED', label: 'Archived' },
 ];
 
 const GRID = {
@@ -158,8 +165,9 @@ export function ProductsPage() {
           </div>
         }
       />
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative lg:w-72">
+      {/* Phones: search and View on the first row, the two filters on the second. */}
+      <div className="mb-5 flex flex-wrap items-center gap-2 lg:flex-nowrap">
+        <div className="relative min-w-0 flex-1 lg:max-w-md">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
           <input
             className="input pl-9"
@@ -168,35 +176,31 @@ export function ProductsPage() {
             onChange={(e) => setParam('q', e.target.value)}
           />
         </div>
-        <div className="-mx-1 flex flex-1 gap-1 overflow-x-auto px-1">
-          {[{ id: '', name: 'All' }, ...(categories.data ?? [])].map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setParam('category', c.id)}
-              className={cx(
-                'rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition',
-                categoryId === c.id
-                  ? 'bg-ink-900 text-white'
-                  : 'bg-white text-ink-600 ring-1 ring-ink-200 hover:ring-ink-300',
-              )}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <select
-            className="input h-10 w-auto"
+        <div className="order-1 flex w-full gap-2 lg:order-none lg:w-auto">
+          <FilterSelect
+            className="min-w-0 flex-1 lg:w-56 lg:flex-none"
+            label="Category"
+            allLabel="All categories"
+            value={categoryId}
+            onChange={(v) => setParam('category', v)}
+            options={(categories.data ?? []).map((c) => ({
+              value: c.id,
+              label: c.name,
+              // Counts cover the whole category, so they would be wrong next to another filter.
+              count: search || status ? undefined : c._count?.products,
+            }))}
+          />
+          <FilterSelect
+            className="min-w-0 flex-1 lg:w-40 lg:flex-none"
+            align="right"
+            label="Status"
+            allLabel="Any status"
             value={status}
-            onChange={(e) => setParam('status', e.target.value)}
-            aria-label="Status"
-          >
-            <option value="">Any status</option>
-            <option value="ACTIVE">Active</option>
-            <option value="DRAFT">Draft</option>
-            <option value="ARCHIVED">Archived</option>
-          </select>
+            onChange={(v) => setParam('status', v)}
+            options={STATUSES}
+          />
+        </div>
+        <div className="lg:ml-auto">
           <ViewMenu view={view} onChange={set} onReset={reset} columns={COLUMNS} />
         </div>
       </div>

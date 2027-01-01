@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { SingleImageField } from '../components/ImageUploader';
 import { Card, ErrorText, Field, PageHeader, PasswordInput, Spinner } from '../components/ui';
-import { api } from '../lib/api';
+import { api, session } from '../lib/api';
 import { initials } from '../lib/format';
 import { useSession } from '../lib/session';
 
@@ -45,11 +45,12 @@ export function ProfilePage() {
   const mismatch = again.length > 0 && next !== again;
   const changePassword = useMutation({
     mutationFn: () => api.auth.changePassword(current, next),
-    onSuccess: () => {
+    onSuccess: (r) => {
+      if (r) session.setToken(r.accessToken);
       setCurrent('');
       setNext('');
       setAgain('');
-      toast.success('Password changed');
+      toast.success('Password changed. Your other devices are signed out.');
     },
   });
 

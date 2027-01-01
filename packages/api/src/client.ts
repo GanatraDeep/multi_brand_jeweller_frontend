@@ -262,8 +262,9 @@ export function createApiClient(opts: ClientOptions) {
         request<{ accessToken: string }>('POST', '/auth/login-code/verify', { email, code }),
       updateProfile: (body: ProfileInput) =>
         request<Pick<Me, 'id' | 'name' | 'email' | 'phone' | 'avatarUrl'>>('PATCH', '/auth/me', body),
+      /** Other devices are signed out; go on with the returned token. */
       changePassword: (currentPassword: string, newPassword: string) =>
-        request<void>('PUT', '/auth/me/password', { currentPassword, newPassword }),
+        request<{ accessToken: string } | undefined>('PUT', '/auth/me/password', { currentPassword, newPassword }),
     },
     mail: {
       overview: () => request<MailOverview>('GET', '/admin/mail'),

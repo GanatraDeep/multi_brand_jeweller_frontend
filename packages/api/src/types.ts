@@ -32,6 +32,8 @@ export interface Me {
   memberships: { companyId: string; isCompanyAdmin: boolean; permissions: string[] }[];
   companies: { id: string; name: string; slug: string }[];
   preferences: Preferences;
+  /** Set when it is time to renew the sign-in: use this token from now on. */
+  accessToken?: string;
 }
 
 /** One row of the sidebar layout: a heading, a sub-heading, or a link (sub = inside the sub-heading above). */

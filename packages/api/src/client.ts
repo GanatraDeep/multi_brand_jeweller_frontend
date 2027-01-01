@@ -112,6 +112,7 @@ import type {
   CatalogueSettings,
   LabelItemsQuery,
   LabelItemsResult,
+  PriceRulesOptions,
   ProductUpdatePreview,
   PurchaseLinesPreview,
   StockList,
@@ -459,6 +460,12 @@ export function createApiClient(opts: ClientOptions) {
       /** Applies the edited sheet on the server and returns at once; follow it with importJob. */
       updateProducts: (file: Blob, filename: string, downloadImages: boolean) =>
         request<ImportJob>('POST', '/admin/import/products/update', fileForm(file, filename), { downloadImages }),
+      /** What the saved price rules would change on existing products. Owner only. */
+      previewPriceRules: (body: PriceRulesOptions) =>
+        request<ProductUpdatePreview>('POST', '/admin/import/products/price-rules/preview', body),
+      /** Applies them on the server and returns at once; follow it with importJob. */
+      applyPriceRules: (body: PriceRulesOptions) =>
+        request<ImportJob>('POST', '/admin/import/products/price-rules', body),
       importJob: (id: string) => request<ImportJob>('GET', `/admin/import/jobs/${id}`),
       importJobs: () => request<ImportJob[]>('GET', '/admin/import/jobs'),
       categoryTemplate: () => download('/admin/import/categories/template'),

@@ -14,6 +14,7 @@ import { InvoicePage, InvoicePrintPage } from './pages/InvoicePage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { InvoiceTemplatesPage } from './pages/InvoiceTemplatesPage';
 import { MailSettingsPage } from './pages/MailSettingsPage';
+import { ApplyPriceRulesPage } from './pages/ApplyPriceRulesPage';
 import { PricingSettingsPage } from './pages/PricingSettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { BackupPage } from './pages/BackupPage';
@@ -115,6 +116,7 @@ export function App() {
         <Route path="invoices/:id" element={<InvoicePage />} />
         <Route path="invoice-templates" element={<InvoiceTemplatesPage />} />
         <Route path="settings/pricing" element={<PricingSettingsPage />} />
+        <Route path="settings/pricing/apply" element={<ApplyPriceRulesPage />} />
         <Route path="settings/email" element={<MailSettingsPage />} />
         <Route path="settings/backup" element={<BackupPage />} />
         <Route path="settings/integrations" element={<IntegrationsPage />} />

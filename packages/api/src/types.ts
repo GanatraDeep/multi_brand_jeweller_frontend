@@ -925,6 +925,14 @@ export interface ProductUpdateResult {
   columnsMissing: string[];
 }
 
+export interface PriceRulesOptions {
+  categoryId?: string;
+  /** Also list products on brands that have a rule but don't sell them yet. */
+  addToBrands: boolean;
+  /** Replace purchase prices too; empty ones are always filled in. */
+  changeCost: boolean;
+}
+
 /** A product import or bulk update running on the server; poll it until status is no longer running. */
 export interface ImportJob {
   id: string;

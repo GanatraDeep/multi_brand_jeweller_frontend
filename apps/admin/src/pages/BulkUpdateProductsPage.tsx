@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { ImportProgress, useImportJob } from '../components/ImportJob';
-import { RowIssues, saveBlob, SheetDrop } from '../components/SheetImport';
+import { PRODUCT_SHEET_NOTE, RowIssues, saveBlob, SheetDrop, useLongList } from '../components/SheetImport';
 import { Badge, Card, cx, ErrorText, PageHeader, Segmented, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 
@@ -62,6 +62,7 @@ export function BulkUpdateProductsPage() {
   const rows = (preview?.rows ?? []).filter((r) =>
     filter === 'errors' ? r.errors.length : filter === 'changes' ? !r.errors.length && r.changes.length : true,
   );
+  const [shown, moreRows] = useLongList(rows, `${filter}:${file?.name}:${preview?.total}`);
   const imageChanges =
     preview?.rows.some((r) => !r.errors.length && r.changes.some((c) => c.startsWith('Images'))) ?? false;
 
@@ -102,7 +103,7 @@ export function BulkUpdateProductsPage() {
             </Step>
           </div>
           <div className="mt-4">
-            <SheetDrop onFile={onFile} busy={check.isPending} file={file} />
+            <SheetDrop onFile={onFile} busy={check.isPending} file={file} note={PRODUCT_SHEET_NOTE} />
           </div>
           <ErrorText error={check.error} />
         </Card>
@@ -170,7 +171,7 @@ export function BulkUpdateProductsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {shown.map((r) => (
                       <tr key={r.row} className={cx(r.errors.length > 0 && 'bg-red-50/40')}>
                         <td className="text-ink-400 tabular-nums">{r.row}</td>
                         <td className="max-w-64">
@@ -203,6 +204,7 @@ export function BulkUpdateProductsPage() {
                     )}
                   </tbody>
                 </table>
+                {moreRows}
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-ink-100 p-4 sm:p-5">
                 {imageChanges && (
@@ -256,6 +258,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 function UpdateResult({ result, onAgain }: { result: ProductUpdateResult; onAgain: () => void }) {
+  const [shown, moreRows] = useLongList(result.updated, result);
+  const [failed, moreFailed] = useLongList(result.failed, result);
   return (
     <div className="p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -270,7 +274,7 @@ function UpdateResult({ result, onAgain }: { result: ProductUpdateResult; onAgai
         </button>
       </div>
       <ul className="mt-4 max-h-[26rem] divide-y divide-ink-100 overflow-y-auto rounded-xl ring-1 ring-ink-100">
-        {result.updated.map((u) => (
+        {shown.map((u) => (
           <li key={u.id} className="flex items-start gap-3 px-4 py-2.5 text-sm">
             <span className="w-10 text-xs text-ink-400 tabular-nums">#{u.row}</span>
             <div className="min-w-0 flex-1">
@@ -289,13 +293,15 @@ function UpdateResult({ result, onAgain }: { result: ProductUpdateResult; onAgai
             <span className="font-mono text-xs text-ink-500">{u.sku}</span>
           </li>
         ))}
-        {result.failed.map((f) => (
+        {moreRows && <li>{moreRows}</li>}
+        {failed.map((f) => (
           <li key={f.row} className="flex gap-3 px-4 py-2.5 text-sm">
             <span className="w-10 text-xs text-ink-400 tabular-nums">#{f.row}</span>
             <span className="flex-1 font-mono text-xs">{f.sku}</span>
             <span className="text-xs text-red-600">{f.error}</span>
           </li>
         ))}
+        {moreFailed && <li>{moreFailed}</li>}
       </ul>
     </div>
   );
